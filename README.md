@@ -111,7 +111,9 @@ Five full-height sections: Hero, Plunge, Dashboard, Features and About the data.
 
 ## Deployment
 
-The site is deployed on **Vercel** from the repository root using `vercel.json` (`cd web && npm install`, `npm run build`, output `web/dist`). Every push to `main` redeploys https://jalawatch-tqkk-xi.vercel.app/. The backend runs locally before deploying; it is not a serverless function. A GitHub Pages workflow (`.github/workflows/deploy.yml`) is also included.
+The production site is deployed on **Vercel** from the repository root using `vercel.json` (`cd web && npm install`, `npm run build`, output `web/dist`). Every push to `main` redeploys https://jalawatch-tqkk-xi.vercel.app/. The backend runs locally before deploying.
+
+The optional **GitHub Pages** workflow (`.github/workflows/deploy.yml`) runs only on manual dispatch. Before running it, set the publishing source to **GitHub Actions** under **Settings → Pages → Build and deployment**. Then select **Deploy JalaWatch to GitHub Pages** in the **Actions** tab and click **Run workflow**.
 
 ## Checks
 
