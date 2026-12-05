@@ -35,3 +35,18 @@ footer{flex-wrap:wrap;gap:10px;row-gap:8px}
 .carousel-window{overflow:hidden;width:100%}
 .feature-card{transform-origin:center}
 }
+
+.skip-link {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 101;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #1B164A;
+  color: #F4F1FF;
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible {
+  transform: none;
+}
