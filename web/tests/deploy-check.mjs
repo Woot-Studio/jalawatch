@@ -39,5 +39,33 @@ await expect(page.locator('#dashboard [data-provenance]')).toHaveText('Sample da
 await expect(page.locator('#density-image')).toHaveAttribute('alt',/Sample data · 26 Oct 2026$/);
 await expect(page.locator('body')).not.toContainText('6 Nov 2026');
 await expect(page.locator('body')).not.toContainText('Real NISAR data');
-console.log(JSON.stringify({pagesSubpath:true,localFonts:true,overLimitClasses:true,keyboardCarousel:true,failures}));
-await browser.close();if(failures.length)process.exit(1);
+const errorPage=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+errorPage.on('pageerror',e=>failures.push(e.message));
+try {
+ for(const [file,response] of [
+  ['zones.geojson',{status:503,json:{error:'Unavailable'}}],
+  ['summary.json',{status:200,contentType:'application/json',body:'{'}],
+ ]){
+  const url=`**/data/${file}`;
+  await errorPage.route(url,route=>route.fulfill(response),{times:1});
+  const [failedResponse]=await Promise.all([
+   errorPage.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/data/'+file)),
+   errorPage.goto('http://localhost:4173/jalawatch/?failed='+file+'#dashboard'),
+  ]);
+  expect(failedResponse.status()).toBe(response.status);
+  const dashboard=errorPage.locator('#dashboard');
+  const alert=dashboard.getByRole('alert');
+  await expect(alert).toHaveText('Dashboard data could not load. Reload the page to try again.');
+  await expect(alert).toBeInViewport();
+  await expect(dashboard.locator('#total')).toBeHidden();
+  await expect(dashboard.getByRole('button',{name:'Zone trend'})).toHaveCount(0);
+  await expect(errorPage.locator('#carousel .feature-card.active')).toBeVisible();
+ }
+ await errorPage.reload();
+ await expect(errorPage.locator('#total')).toHaveText('34,248');
+ await expect(errorPage.getByRole('alert')).toBeEmpty();
+ console.log(JSON.stringify({pagesSubpath:true,localFonts:true,overLimitClasses:true,keyboardCarousel:true,dashboardLoadFailures:true,failures}));
+} finally {
+ await browser.close();
+}
+if(failures.length)process.exit(1);
