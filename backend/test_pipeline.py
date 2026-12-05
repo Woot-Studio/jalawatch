@@ -132,7 +132,9 @@ class PipelineTest(unittest.TestCase):
             shutil.copyfile(raw/'NISAR_20261014.h5', later)
             with h5py.File(later, 'r+') as product:
                 product['/science/LSAR/identification/zeroDopplerStartTime'][()] = b'2026-10-16T00:00:00'
-            subprocess.run([sys.executable,str(jw.ROOT/'backend/jalawatch.py'),'--raw',str(raw),'--output',str(out)],check=True,capture_output=True)
+            command = [sys.executable, str(jw.ROOT/'backend/jalawatch.py'),
+                       '--raw', str(raw), '--output', str(out)]
+            subprocess.run(command, check=True, capture_output=True)
             summary=json.loads((out/'summary.json').read_text());snap=summary['snapshots'][0]
             self.assertEqual([entry['date'] for entry in summary['snapshots']], ['2026-10-14', '2026-10-16'])
             self.assertEqual(summary['density'], 'density-2026-10-16')
@@ -152,5 +154,20 @@ class PipelineTest(unittest.TestCase):
                 self.assertEqual(src.crs.to_epsg(),32748)
                 self.assertGreater(float(src.read(1,masked=True).max()),0)
                 self.assertIn('validation',src.tags()['note'])
+
+            exported = {path: (path.read_bytes(), path.stat().st_mtime_ns)
+                        for path in out.iterdir()}
+            with h5py.File(later, 'r+') as product:
+                product['/science/LSAR/identification/zeroDopplerStartTime'][()] = b'2026-10-14T12:00:00'
+
+            duplicate = subprocess.run(command, capture_output=True, text=True)
+
+            self.assertEqual(duplicate.returncode, 2, duplicate.stderr)
+            self.assertIn('Duplicate acquisition dates', duplicate.stderr)
+            self.assertEqual(set(out.iterdir()), set(exported))
+            for path, (contents, modified_at) in exported.items():
+                with self.subTest(export=path.name):
+                    self.assertEqual(path.read_bytes(), contents)
+                    self.assertEqual(path.stat().st_mtime_ns, modified_at)
 
 if __name__=='__main__':unittest.main()
