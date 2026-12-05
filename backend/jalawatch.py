@@ -131,9 +131,18 @@ def block_point(block):
     return center if block.contains(center) else block.representative_point()
 
 def publish(snapshots, reservoir, zones, output, args):
-    output.mkdir(parents=True, exist_ok=True)
     zone_features = zones['features']
+    for index, zone in enumerate(zone_features, start=1):
+        props = zone['properties']
+        area = props.get('area_ha')
+        if (type(area) not in (int, float) or area <= 0
+                or (isinstance(area, float) and not math.isfinite(area))):
+            raise ValueError(
+                f"Zone {index} (id={props.get('id')!r}) area_ha must be a finite positive number; got {area!r}"
+            )
+
     zone_geoms = [shape(z['geometry']) for z in zone_features]
+    output.mkdir(parents=True, exist_ok=True)
     rows, features, history = [], [], []
     for observed, records, water, affine, crs in sorted(snapshots, key=lambda snapshot: snapshot[0]):
         counts = [0]*len(zone_geoms)
