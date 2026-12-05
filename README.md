@@ -95,6 +95,8 @@ python backend/jalawatch.py --demo --output /tmp/jalawatch-demo
 | `density-YYYY-MM-DD.png` | RGBA visualization of the density grid (not georeferenced) |
 | `zones.geojson`, `reservoir.geojson` | Geometry drawn by the map |
 
+Use the density raster to compare where estimated cages are concentrated. Gaussian smoothing spreads some of each block's weight beyond the water mask, and the export discards that portion. For overall counts, use the per-date total in `summary.json` or sum the zone counts in `counts.csv` for that date.
+
 ## Website
 
 Requires Node.js 18+.
