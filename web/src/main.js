@@ -57,7 +57,9 @@ try {
  L.control.attribution({prefix:false}).addAttribution((data.synthetic?'Illustrative reservoir outline':'Reservoir outline: NISAR radar mask')+' · Zones & capacity limits are illustrative').addTo(map);
  zonesLayer=L.geoJSON(zones,{style:()=>({weight:1,fillOpacity:.12}),onEachFeature:(f,layer)=>{layer.on('click',()=>chooseZone(f.properties.id));layer.bindTooltip(tooltipText(f.properties.name),{className:'zone-tooltip',sticky:true});}}).addTo(map);
  dotsLayer=L.layerGroup().addTo(map);blockLayer=L.layerGroup().addTo(map);
- chart=new Chart(document.querySelector('#trend'),{type:'line',data:{labels:snapshots.map(s=>shortDate(s.date)),datasets:[{data:[],borderColor:'#67D9AB',backgroundColor:'#67D9AB18',fill:true,borderWidth:2,pointRadius:2,tension:.3}]},options:{locale:'en-US',responsive:true,maintainAspectRatio:false,animation:reduced?false:{duration:400},plugins:{tooltip:{callbacks:{label:ctx=>`${fmt(ctx.raw)} estimated cages`}}},scales:{x:{ticks:{color:'#A8ACD2',font:{size:9},maxTicksLimit:4},grid:{display:false}},y:{ticks:{color:'#A8ACD2',font:{size:9},maxTicksLimit:3},grid:{color:'#ffffff0d'}}}}});
+ const spansYears=snapshots.some(s=>s.date.slice(0,4)!==snapshots[0].date.slice(0,4));
+ const trendDate=spansYears?fullDate:shortDate;
+ chart=new Chart(document.querySelector('#trend'),{type:'line',data:{labels:snapshots.map(s=>trendDate(s.date)),datasets:[{data:[],borderColor:'#67D9AB',backgroundColor:'#67D9AB18',fill:true,borderWidth:2,pointRadius:2,tension:.3}]},options:{locale:'en-US',responsive:true,maintainAspectRatio:false,animation:reduced?false:{duration:400},plugins:{tooltip:{callbacks:{label:ctx=>`${fmt(ctx.raw)} estimated cages`}}},scales:{x:{ticks:{color:'#A8ACD2',font:{size:9},maxTicksLimit:4},grid:{display:false}},y:{ticks:{color:'#A8ACD2',font:{size:9},maxTicksLimit:3},grid:{color:'#ffffff0d'}}}}});
  function chooseZone(id){
   const layer=zonesLayer.getLayers().find(l=>String(l.feature.properties.id)===String(id));
   selectedZone=layer.feature.properties.id;

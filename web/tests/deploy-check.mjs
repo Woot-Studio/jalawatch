@@ -4,7 +4,7 @@ import {chromium, expect} from '@playwright/test';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
 const failures=[];page.on('pageerror',e=>failures.push(e.message));page.on('response',r=>{if(r.status()>=400)failures.push(`${r.status()} ${r.url()}`)});
-const previewUrl='http://localhost:4173/jalawatch/';
+const previewUrl=process.env.PREVIEW_URL||'http://localhost:4173/jalawatch/';
 await page.goto(previewUrl);await page.evaluate(()=>document.fonts.ready);
 const skipLink=page.getByRole('link',{name:'Skip to main content'});
 await expect(skipLink).toBeAttached();
@@ -94,6 +94,7 @@ await page.route('**/data/*', route=>route.fulfill({path:fileURLToPath(new URL('
 await page.reload();
 await expect(page.locator('#zone-select')).toHaveValue('Z-01');
 await expect(page.locator('#my-zone strong')).toHaveText('5,165 cages');
+await expect(trend).toHaveAccessibleName(/^Cilalawi estimated cages\. 14 Oct: 5,165; 16 Oct: 5,180;/);
 await expect(page.locator('#snapshot-badge')).toHaveText('Sample data · 14 Oct 2026');
 await expect(page.locator('#delta')).toHaveText('Baseline date');
 await expect(dateSlider).toBeEnabled();
@@ -125,6 +126,17 @@ await expect(page.locator('#delta')).toHaveText('Baseline date');
 const errorPage=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
 errorPage.on('pageerror',e=>failures.push(e.message));
 try {
+ await page.route('**/data/summary.json',route=>{
+  const [first,second]=demoSummary.snapshots;
+  return route.fulfill({json:{
+   ...demoSummary,
+   snapshots:[first,{...second,date:'2027-10-14'}],
+  }});
+ },{times:1});
+ await page.reload();
+ await expect(trend).toHaveAccessibleName('Cilalawi estimated cages. 14 Oct 2026: 5,165; 14 Oct 2027: 5,180.');
+ await total.click();
+ await expect(trend).toHaveAccessibleName('Reservoir total estimated cages. 14 Oct 2026: 17,799; 14 Oct 2027: 17,859.');
  for(const [file,response] of [
   ['zones.geojson',{status:503,json:{error:'Unavailable'}}],
   ['summary.json',{status:200,contentType:'application/json',body:'{'}],
@@ -133,7 +145,7 @@ try {
   await errorPage.route(url,route=>route.fulfill(response),{times:1});
   const [failedResponse]=await Promise.all([
    errorPage.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/data/'+file)),
-   errorPage.goto('http://localhost:4173/jalawatch/?failed='+file+'#dashboard'),
+   errorPage.goto(new URL('?failed='+file+'#dashboard',previewUrl).href),
   ]);
   expect(failedResponse.status()).toBe(response.status);
   const dashboard=errorPage.locator('#dashboard');
