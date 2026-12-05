@@ -139,6 +139,42 @@ class PipelineTest(unittest.TestCase):
                 self.assertEqual(list(out.iterdir()), [summary])
                 self.assertEqual(summary.read_bytes(), b'previous summary')
 
+    def test_publisher_validates_zone_ids_before_touching_outputs(self):
+        polygon = box(107, -7, 107.01, -6.99)
+        snapshots = [('2026-10-14', [], np.ones((1, 1), dtype=bool),
+                      jw.from_origin(500000, 9200000, 10, 10), jw.CRS.from_epsg(32748))]
+        args = SimpleNamespace(demo=False, density_sigma=1)
+
+        for ids in [('north', 'north'), (1, 1), (1, '1'), (1.0, '1'),
+                    (1.0, '1.0'), (1e-7, '1e-7'), (10**20, str(10**20)),
+                    (2**53, 2**53 + 1), (1, '01', 1.5, 'north')]:
+            with self.subTest(ids=ids), tempfile.TemporaryDirectory() as tmp:
+                zones = {'features': [
+                    {'geometry': mapping(polygon), 'properties': {
+                        'id': zone_id, 'name': f'Zone {index}', 'limit': 10, 'area_ha': 12.5}}
+                    for index, zone_id in enumerate(ids, start=1)
+                ]}
+                out = Path(tmp) / 'published'
+                if len(ids) > 2:
+                    jw.publish(snapshots, polygon, zones, out, args)
+                    summary = json.loads((out / 'summary.json').read_text())
+                    self.assertEqual([z['id'] for z in summary['snapshots'][0]['zones']], list(ids))
+                    exported = json.loads((out / 'zones.geojson').read_text())
+                    self.assertEqual([z['properties']['id'] for z in exported['features']], list(ids))
+                    continue
+
+                with self.assertRaisesRegex(ValueError, r"Zone 2 .*duplicates zone 1"):
+                    jw.publish(snapshots, polygon, zones, out, args)
+                self.assertFalse(out.exists())
+
+                out.mkdir()
+                summary = out / 'summary.json'
+                summary.write_bytes(b'previous summary')
+                with self.assertRaises(ValueError):
+                    jw.publish(snapshots, polygon, zones, out, args)
+                self.assertEqual(list(out.iterdir()), [summary])
+                self.assertEqual(summary.read_bytes(), b'previous summary')
+
     def test_publisher_keeps_block_with_centroid_in_zone_hole(self):
         ring = box(107, -7, 107.01, -6.99).difference(box(107.002, -6.998, 107.008, -6.992))
         zones = {'features': [{'geometry': mapping(ring), 'properties': {

@@ -5,6 +5,7 @@ import csv
 import json
 import math
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 import h5py
 import numpy as np
@@ -130,8 +131,27 @@ def block_point(block):
     center = block.centroid
     return center if block.contains(center) else block.representative_point()
 
+def zone_control_key(zone_id):
+    if type(zone_id) not in (int, float):
+        return str(zone_id)
+    # Match the browser's string conversion of JSON numbers, including its
+    # floating-point precision and thresholds for scientific notation.
+    try:
+        number = float(zone_id)
+    except OverflowError:
+        return '-Infinity' if zone_id < 0 else 'Infinity'
+    if not math.isfinite(number):
+        return str(zone_id)
+    if number == 0:
+        return '0'
+    decimal = Decimal(repr(number)).normalize()
+    if -6 <= decimal.adjusted() < 21:
+        return format(decimal, 'f')
+    return format(decimal, 'e')
+
 def publish(snapshots, reservoir, zones, output, args):
     zone_features = zones['features']
+    csv_ids, control_ids = {}, {}
     for index, zone in enumerate(zone_features, start=1):
         props = zone['properties']
         area = props.get('area_ha')
@@ -140,6 +160,16 @@ def publish(snapshots, reservoir, zones, output, args):
             raise ValueError(
                 f"Zone {index} (id={props.get('id')!r}) area_ha must be a finite positive number; got {area!r}"
             )
+        zone_id = props['id']
+        for surface, key, seen in (
+            ('CSV', str(zone_id), csv_ids),
+            ('dashboard', zone_control_key(zone_id), control_ids),
+        ):
+            if key in seen:
+                raise ValueError(
+                    f"Zone {index} (id={zone_id!r}) duplicates zone {seen[key]} in {surface} as {key!r}"
+                )
+            seen[key] = index
 
     zone_geoms = [shape(z['geometry']) for z in zone_features]
     output.mkdir(parents=True, exist_ok=True)
