@@ -27,7 +27,11 @@ def main():
         if c0 >= c1 or not r.size:
             raise SystemExit(f"No pixels in the Jatiluhur window: {granule_path}")
         r0, r1 = r.min(), r.max()+1
-        hh = g["HHHH"][r0:r1, c0:c1]; hv = g["HVHV"][r0:r1, c0:c1]
+        hh_dataset, hv_dataset = g["HHHH"], g["HVHV"]
+        hh = hh_dataset[r0:r1, c0:c1]
+        hv = hv_dataset[r0:r1, c0:c1]
+        hh = np.where(hh == hh_dataset.attrs.get("_FillValue", -9999), np.nan, hh)
+        hv = np.where(hv == hv_dataset.attrs.get("_FillValue", -9999), np.nan, hv)
         print("epsg", epsg, "spacing", x[1]-x[0], y[1]-y[0], "window", hh.shape)
         print("x0", x[c0], "y0", y[r0])
     bands = (("HH", hh), ("HV", hv))
