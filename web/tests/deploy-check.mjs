@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url';
 import {chromium, expect} from '@playwright/test';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
@@ -28,5 +29,15 @@ if(!await page.evaluate(()=>document.fonts.check('600 20px Unbounded')))throw Er
 if(await page.locator('.zone-over').count()!==5)throw Error('Over-limit pulse class not applied');
 await page.locator('#features').scrollIntoViewIfNeeded();await page.locator('#carousel').focus();await page.keyboard.press('ArrowRight');
 if(!((await page.locator('.feature-card.active').textContent()).includes('Export report')))throw Error('Keyboard carousel failed');
+await expect(page.locator('#snapshot-badge')).toHaveText('Real NISAR data · 6 Nov 2026');
+await expect(page.locator('#delta')).toHaveText('Single acquisition · 6 Nov 2026');
+await page.route('**/data/*', route=>route.fulfill({path:fileURLToPath(new URL('../public/data-demo-backup/'+route.request().url().split('/').pop(),import.meta.url))}));
+await page.reload();
+await expect(page.locator('#snapshot-badge')).toHaveText('Sample data · 14 Oct 2026');
+await page.locator('#date-slider').fill('1');
+await expect(page.locator('#dashboard [data-provenance]')).toHaveText('Sample data · 16 Oct 2026 · estimate, needs field validation');
+await expect(page.locator('#density-image')).toHaveAttribute('alt',/Sample data · 26 Oct 2026$/);
+await expect(page.locator('body')).not.toContainText('6 Nov 2026');
+await expect(page.locator('body')).not.toContainText('Real NISAR data');
 console.log(JSON.stringify({pagesSubpath:true,localFonts:true,overLimitClasses:true,keyboardCarousel:true,failures}));
 await browser.close();if(failures.length)process.exit(1);
