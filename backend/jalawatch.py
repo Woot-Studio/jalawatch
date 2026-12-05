@@ -26,7 +26,7 @@ LABEL = 'Sample data'
 NOTE = 'estimate, needs field validation'
 
 def load_geometry(path):
-    obj = json.loads(Path(path).read_text())
+    obj = json.loads(Path(path).read_text(encoding='utf-8'))
     if obj['type'] == 'FeatureCollection':
         from shapely.ops import unary_union
         return unary_union([shape(f['geometry']) for f in obj['features']])
@@ -209,7 +209,7 @@ def publish(snapshots, reservoir, zones, output, args):
         rgba = np.stack([40+210*v,110+90*(1-v),180-90*v,np.where(water,220,0)],axis=-1).astype('uint8')
         meta = PngImagePlugin.PngInfo(); meta.add_text('label',LABEL); meta.add_text('note',NOTE)
         Image.fromarray(rgba).save(output/f'density-{observed}.png',pnginfo=meta)
-    with (output/'counts.csv').open('w',newline='') as f:
+    with (output/'counts.csv').open('w', encoding='utf-8', newline='') as f:
         writer=csv.DictWriter(f,fieldnames=list(rows[0])); writer.writeheader(); writer.writerows(rows)
     write_json(output/'cages.geojson',{'type':'FeatureCollection','label':LABEL,'note':NOTE,'features':features})
     write_json(output/'zones.geojson',zones)
@@ -218,7 +218,7 @@ def publish(snapshots, reservoir, zones, output, args):
     print(f'{LABEL} — {NOTE}\n{len(history)} date(s), {len(features)//2} blocks → {output}')
 
 def write_json(path,obj):
-    path.write_text(json.dumps(obj,ensure_ascii=False,default=str,separators=(',',':')))
+    path.write_text(json.dumps(obj,ensure_ascii=False,default=str,separators=(',',':')), encoding='utf-8')
 
 def finite_float(text):
     value = float(text)
@@ -246,7 +246,8 @@ def main():
         LABEL, NOTE = 'Real NISAR data', 'automated estimate, needs field validation'  # REAL_LABEL
     if args.filter_size < 1 or args.filter_size%2 != 1 or args.cage_area <= 0 or args.min_pixels < 1 or args.density_sigma <= 0:
         p.error('Filter size must be a positive odd number; cage area, minimum pixels and sigma must be positive')
-    reservoir=load_geometry(args.reservoir); zones=json.loads(args.zones.read_text())
+    reservoir=load_geometry(args.reservoir)
+    zones=json.loads(args.zones.read_text(encoding='utf-8'))
     snapshots=[]
     if args.demo:
         rng=np.random.default_rng(42)

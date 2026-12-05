@@ -1,6 +1,7 @@
 """Checks real HDF5 input path separately from the seeded demo generator."""
 import csv
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -41,6 +42,46 @@ class PipelineTest(unittest.TestCase):
                        SimpleNamespace(demo=False, density_sigma=0.01))
             with rasterio.open(out/'density-2026-10-14.tif') as raster:
                 np.testing.assert_array_equal(raster.read(1), [[3, 0], [0, 0]])
+
+    def test_cli_preserves_utf8_place_names(self):
+        names = ['São Paulo', '東京']
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            zones_path = root / 'zones.geojson'
+            reservoir_path = root / 'reservoir.geojson'
+            out = root / 'out'
+            zones = json.loads((jw.ROOT / 'backend/zones.geojson').read_text(encoding='utf-8'))
+            for feature, name in zip(zones['features'], names):
+                feature['properties']['name'] = name
+            zones_path.write_text(json.dumps(zones, ensure_ascii=False), encoding='utf-8')
+            reservoir = {
+                'type': 'Feature',
+                'properties': {'name': names[1]},
+                'geometry': mapping(jw.load_geometry(jw.ROOT / 'backend/reservoir.geojson')),
+            }
+            reservoir_path.write_text(json.dumps(reservoir, ensure_ascii=False), encoding='utf-8')
+
+            result = subprocess.run(
+                [sys.executable, '-X', 'utf8=0', str(jw.ROOT / 'backend/jalawatch.py'),
+                 '--demo', '--reservoir', str(reservoir_path), '--zones', str(zones_path),
+                 '--output', str(out)],
+                env={
+                    **os.environ,
+                    'LC_ALL': 'C',
+                    'PYTHONCOERCECLOCALE': '0',
+                    'PYTHONIOENCODING': 'utf-8',
+                },
+                capture_output=True, encoding='utf-8',
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            expected = [feature['properties']['name'] for feature in zones['features']]
+            summary = json.loads((out / 'summary.json').read_text(encoding='utf-8'))
+            self.assertEqual([zone['name'] for zone in summary['snapshots'][0]['zones']], expected)
+            exported = json.loads((out / 'zones.geojson').read_text(encoding='utf-8'))
+            self.assertEqual([feature['properties']['name'] for feature in exported['features']], expected)
+            with (out / 'counts.csv').open(encoding='utf-8', newline='') as csv_file:
+                self.assertEqual([row['name'] for row in csv.DictReader(csv_file)],
+                                 expected * len(summary['snapshots']))
 
     def test_read_gcov_rejects_invalid_metadata_date(self):
         with tempfile.TemporaryDirectory() as tmp:

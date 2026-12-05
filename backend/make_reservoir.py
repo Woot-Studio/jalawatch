@@ -29,13 +29,13 @@ aff = from_origin(float(x[0])-5, float(y[0])+5, 10, 10)
 poly = unary_union([shape(g) for g, v in shapes(res.astype("uint8"), mask=res, transform=aff) if v == 1]).simplify(20)
 back = Transformer.from_crs(epsg, 4326, always_xy=True).transform
 p = shapely.ops.transform(back, poly)
-json.dump({"type": "Feature", "properties": {"label": "Outline from NISAR data 2026-11-06", "note": "Derived automatically from a radar water mask, needs validation"}, "geometry": mapping(p)}, open("backend/reservoir_nisar.geojson", "w"))
-old = json.load(open("backend/zones.geojson"))["features"]
+json.dump({"type": "Feature", "properties": {"label": "Outline from NISAR data 2026-11-06", "note": "Derived automatically from a radar water mask, needs validation"}, "geometry": mapping(p)}, open("backend/reservoir_nisar.geojson", "w", encoding="utf-8"))
+old = json.load(open("backend/zones.geojson", encoding="utf-8"))["features"]
 minx, miny, maxx, maxy = p.bounds; w = (maxx-minx)/5; feats = []
 for i in range(5):
     z = p.intersection(box(minx+i*w, miny-0.01, minx+(i+1)*w, maxy+0.01))
     props = dict(old[i]["properties"]) if i < len(old) else {"limit": 3000}
     props.update({"id": f"Z-0{i+1}", "name": f"Zone {i+1} ({['West','West-Central','Central','East-Central','East'][i]})", "area_ha": round(shapely.ops.transform(Transformer.from_crs(4326, epsg, always_xy=True).transform, z).area/1e4, 1), "note": "Illustrative zoning (longitude bands), not official PJT II zones; sample capacity limits"})
     feats.append({"type": "Feature", "properties": props, "geometry": mapping(z)})
-json.dump({"type": "FeatureCollection", "features": feats}, open("backend/zones_nisar.geojson", "w"))
+json.dump({"type": "FeatureCollection", "features": feats}, open("backend/zones_nisar.geojson", "w", encoding="utf-8"))
 print([ (f["properties"]["id"], f["properties"]["area_ha"], f["properties"].get("limit")) for f in feats])
