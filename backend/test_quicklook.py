@@ -7,6 +7,15 @@ from pathlib import Path
 import h5py
 
 
+def write_granule(path, x, y):
+    with h5py.File(path, "w") as product:
+        grid = product.create_group("/science/LSAR/GCOV/grids/frequencyA")
+        grid["xCoordinates"] = x
+        grid["yCoordinates"] = y
+        grid["projection"] = 4326
+        grid["HHHH"] = grid["HVHV"] = [[0.1, 0.2], [0.3, 0.4]]
+
+
 class QuicklookCliTests(unittest.TestCase):
     def test_granule_argument_help_and_usage_error(self):
         script = Path(__file__).with_name("quicklook.py")
@@ -33,12 +42,7 @@ class QuicklookCliTests(unittest.TestCase):
         for x, y in cases:
             with self.subTest(x=x, y=y), tempfile.TemporaryDirectory() as tmp:
                 path = Path(tmp) / "synthetic.h5"
-                with h5py.File(path, "w") as product:
-                    grid = product.create_group("/science/LSAR/GCOV/grids/frequencyA")
-                    grid["xCoordinates"] = x
-                    grid["yCoordinates"] = y
-                    grid["projection"] = 4326
-                    grid["HHHH"] = grid["HVHV"] = [[0.2, 0.2], [0.2, 0.2]]
+                write_granule(path, x, y)
 
                 result = subprocess.run(
                     [sys.executable, str(script), str(path)],
@@ -50,3 +54,19 @@ class QuicklookCliTests(unittest.TestCase):
                 self.assertIn("No pixels in the Jatiluhur window", result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
                 self.assertFalse((Path(tmp) / "artifacts").exists())
+
+    def test_creates_artifacts_directory(self):
+        script = Path(__file__).with_name("quicklook.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "synthetic.h5"
+            write_granule(path, [107.30, 107.40], [-6.50, -6.60])
+
+            result = subprocess.run(
+                [sys.executable, str(script), str(path)],
+                cwd=tmp,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for name in ("quicklook_HH.png", "quicklook_HV.png", "window.npz"):
+                self.assertGreater((Path(tmp) / "artifacts" / name).stat().st_size, 0)

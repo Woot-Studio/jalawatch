@@ -1,5 +1,6 @@
 """Cut a Jatiluhur window from a NISAR GCOV .h5, print dB percentiles, save quick-look PNGs and artifacts/window.npz."""
 import argparse
+from pathlib import Path
 
 
 def main():
@@ -29,12 +30,14 @@ def main():
         hh = g["HHHH"][r0:r1, c0:c1]; hv = g["HVHV"][r0:r1, c0:c1]
         print("epsg", epsg, "spacing", x[1]-x[0], y[1]-y[0], "window", hh.shape)
         print("x0", x[c0], "y0", y[r0])
+    artifacts = Path("artifacts")
+    artifacts.mkdir(exist_ok=True)
     for name, a in (("HH", hh), ("HV", hv)):
         a = np.where(a > 0, a, np.nan); d = 10*np.log10(a)
         print(name, "pct 1/5/25/50/75/95/99:", np.round(np.nanpercentile(d, [1,5,25,50,75,95,99]), 1))
         plt.figure(figsize=(8, 9)); plt.imshow(d, cmap="gray", vmin=np.nanpercentile(d, 2), vmax=np.nanpercentile(d, 98)); plt.colorbar(); plt.title(name+" backscatter (dB)")
-        plt.savefig(f"artifacts/quicklook_{name}.png", dpi=90); plt.close()
-    np.savez_compressed("artifacts/window.npz", hh=hh, hv=hv, x=x[c0:c1], y=y[r0:r1], epsg=epsg)
+        plt.savefig(artifacts / f"quicklook_{name}.png", dpi=90); plt.close()
+    np.savez_compressed(artifacts / "window.npz", hh=hh, hv=hv, x=x[c0:c1], y=y[r0:r1], epsg=epsg)
 
 
 if __name__ == "__main__":
