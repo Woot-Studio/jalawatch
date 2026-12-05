@@ -99,7 +99,7 @@ Use the density raster to compare where estimated cages are concentrated. Gaussi
 
 ## Website
 
-Requires Node.js 18+.
+Use Node.js 22 or newer for local development and browser checks.
 
 ```bash
 cd web
