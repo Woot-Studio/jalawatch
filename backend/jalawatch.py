@@ -123,7 +123,7 @@ def publish(snapshots, reservoir, zones, output, args):
     zone_features = zones['features']
     zone_geoms = [shape(z['geometry']) for z in zone_features]
     rows, features, history = [], [], []
-    for observed, records, water, affine, crs in snapshots:
+    for observed, records, water, affine, crs in sorted(snapshots, key=lambda snapshot: snapshot[0]):
         counts = [0]*len(zone_geoms)
         areas = [0.0]*len(zone_geoms)
         density = np.zeros(water.shape, dtype='float32')
@@ -158,7 +158,6 @@ def publish(snapshots, reservoir, zones, output, args):
         rgba = np.stack([40+210*v,110+90*(1-v),180-90*v,np.where(water,220,0)],axis=-1).astype('uint8')
         meta = PngImagePlugin.PngInfo(); meta.add_text('label',LABEL); meta.add_text('note',NOTE)
         Image.fromarray(rgba).save(output/f'density-{observed}.png',pnginfo=meta)
-    history.sort(key=lambda x:x['date'])
     with (output/'counts.csv').open('w',newline='') as f:
         writer=csv.DictWriter(f,fieldnames=list(rows[0])); writer.writeheader(); writer.writerows(rows)
     write_json(output/'cages.geojson',{'type':'FeatureCollection','label':LABEL,'note':NOTE,'features':features})

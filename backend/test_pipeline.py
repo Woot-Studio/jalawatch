@@ -1,6 +1,7 @@
 """Checks real HDF5 input path separately from the seeded demo generator."""
 import csv
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -127,14 +128,24 @@ class PipelineTest(unittest.TestCase):
                 for name,v in [('HHHH',hh),('HVHV',hv),('xCoordinates',x),('yCoordinates',y),('xCoordinateSpacing',x[1]-x[0]),('yCoordinateSpacing',y[1]-y[0]),('projection',32748)]:
                     g.create_dataset(name,data=v)
                 f.create_dataset('/science/LSAR/identification/zeroDopplerStartTime',data=b'2026-10-14T00:00:00')
+            later = raw/'NISAR_20261013.h5'
+            shutil.copyfile(raw/'NISAR_20261014.h5', later)
+            with h5py.File(later, 'r+') as product:
+                product['/science/LSAR/identification/zeroDopplerStartTime'][()] = b'2026-10-16T00:00:00'
             subprocess.run([sys.executable,str(jw.ROOT/'backend/jalawatch.py'),'--raw',str(raw),'--output',str(out)],check=True,capture_output=True)
             summary=json.loads((out/'summary.json').read_text());snap=summary['snapshots'][0]
+            self.assertEqual([entry['date'] for entry in summary['snapshots']], ['2026-10-14', '2026-10-16'])
+            self.assertEqual(summary['density'], 'density-2026-10-16')
             with (out/'counts.csv').open() as csv_file:
                 rows=list(csv.DictReader(csv_file))
+            dates = [row['date'] for row in rows]
+            self.assertEqual(dates, sorted(dates))
+            self.assertEqual(set(dates), {'2026-10-14', '2026-10-16'})
+            rows = [row for row in rows if row['date'] == snap['date']]
             self.assertFalse(summary['synthetic']);self.assertGreater(snap['total'],0)
             self.assertEqual(sum(int(r['count']) for r in rows),snap['total'])
             features=json.loads((out/'cages.geojson').read_text())['features']
-            points=[f for f in features if f['properties']['kind']=='point']
+            points=[f for f in features if f['properties']['kind']=='point' and f['properties']['date'] == snap['date']]
             self.assertEqual(sum(f['properties']['count'] for f in points),snap['total'])
             self.assertTrue(all(reservoir.covers(shape(f['geometry'])) for f in points))
             with rasterio.open(out/'density-2026-10-14.tif') as src:
