@@ -5,15 +5,37 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 import h5py
 import numpy as np
 import rasterio
 from pyproj import Transformer
-from shapely.geometry import shape
+from shapely.geometry import box, mapping, shape
 import jalawatch as jw
 
 class PipelineTest(unittest.TestCase):
+    def test_publisher_keeps_block_with_centroid_in_zone_hole(self):
+        ring = box(107, -7, 107.01, -6.99).difference(box(107.002, -6.998, 107.008, -6.992))
+        zones = {'features': [{'geometry': mapping(ring), 'properties': {
+            'id': 'ring', 'name': 'Ring', 'limit': 10, 'area_ha': 100}}]}
+        crs = jw.CRS.from_epsg(32748)
+        projected = jw.transform_geometry(Transformer.from_crs(4326, crs, always_xy=True).transform, ring)
+        affine = jw.from_bounds(*projected.bounds, 100, 100)
+        water = jw.geometry_mask([mapping(projected)], (100, 100), affine, invert=True)
+        records = [{'geometry': ring, 'count': 3, 'area_m2': 300}]
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            jw.publish([('2026-10-14', records, water, affine, crs)], ring, zones, out,
+                       SimpleNamespace(demo=False, density_sigma=1))
+            summary = json.loads((out/'summary.json').read_text())
+            self.assertEqual(summary['snapshots'][0]['total'], 3)
+            features = json.loads((out/'cages.geojson').read_text())['features']
+            point, = [shape(f['geometry']) for f in features if f['properties']['kind'] == 'point']
+            self.assertTrue(ring.contains(point))
+            with rasterio.open(out/'density-2026-10-14.tif') as src:
+                self.assertGreater(src.read(1, masked=True).max(), 0)
+
     def test_hdf5_detection_and_outputs(self):
         reservoir=jw.load_geometry(jw.ROOT/'backend/reservoir.geojson')
         polygon=jw.transform_geometry(Transformer.from_crs(4326,32748,always_xy=True).transform,reservoir)
