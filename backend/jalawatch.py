@@ -60,7 +60,13 @@ def read_gcov(path):
         # Prefer identification metadata over filenames.
         stamp = f.get('/science/LSAR/identification/zeroDopplerStartTime')
         observed = stamp[()].decode()[:10] if stamp is not None else None
-    if not observed:
+    if observed:
+        try:
+            if date.fromisoformat(observed).isoformat() != observed:
+                raise ValueError('Expected an ISO calendar date')
+        except ValueError as error:
+            raise ValueError(f'{path}: invalid acquisition date in zeroDopplerStartTime: {observed!r}') from error
+    else:
         import re
         match = re.search(r'(20\d{6})', path.name)
         if not match:

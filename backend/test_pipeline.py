@@ -18,6 +18,23 @@ from shapely.geometry import box, mapping, shape
 import jalawatch as jw
 
 class PipelineTest(unittest.TestCase):
+    def test_read_gcov_rejects_invalid_metadata_date(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'NISAR_20261106.h5'
+            with h5py.File(path, 'w') as product:
+                grid = product.create_group('/science/LSAR/GCOV/grids/frequencyA')
+                for name, value in {
+                    'HHHH': [[0.25]], 'HVHV': [[0.125]],
+                    'xCoordinates': [500000], 'yCoordinates': [9200000],
+                    'xCoordinateSpacing': 10, 'yCoordinateSpacing': -10,
+                    'projection': 32748,
+                }.items():
+                    grid[name] = value
+                product['/science/LSAR/identification/zeroDopplerStartTime'] = b'2026-02-29T12:00:00'
+
+            with self.assertRaisesRegex(ValueError, 'zeroDopplerStartTime'):
+                jw.read_gcov(path)
+
     def test_read_gcov_validates_coordinate_metadata(self):
         metadata = {
             'xCoordinates': [500000, 500020, 500040],
