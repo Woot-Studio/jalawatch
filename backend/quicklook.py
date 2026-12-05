@@ -17,6 +17,6 @@ with h5py.File(p) as f:
 for name, a in (("HH", hh), ("HV", hv)):
     a = np.where(a > 0, a, np.nan); d = 10*np.log10(a)
     print(name, "pct 1/5/25/50/75/95/99:", np.round(np.nanpercentile(d, [1,5,25,50,75,95,99]), 1))
-    plt.figure(figsize=(8, 9)); plt.imshow(d, cmap="gray", vmin=np.nanpercentile(d, 2), vmax=np.nanpercentile(d, 98)); plt.colorbar(); plt.title(name+" dB 2026-11-06")
+    plt.figure(figsize=(8, 9)); plt.imshow(d, cmap="gray", vmin=np.nanpercentile(d, 2), vmax=np.nanpercentile(d, 98)); plt.colorbar(); plt.title(name+" backscatter (dB)")
     plt.savefig(f"artifacts/quicklook_{name}.png", dpi=90); plt.close()
 np.savez_compressed("artifacts/window.npz", hh=hh, hv=hv, x=x[c0:c1], y=y[r0:r1], epsg=epsg)
