@@ -8,7 +8,7 @@ import {sonar,landscape,underwater} from './scene';
 Chart.register(LineController, LineElement, PointElement, CategoryScale, LinearScale, Filler, Tooltip);
 gsap.registerPlugin(ScrollTrigger);
 const dataUrl = (name)=>`${import.meta.env.BASE_URL}data/${name}`;
-const fmt=n=>new Intl.NumberFormat('en-US').format(n);
+const fmt=new Intl.NumberFormat('en-US').format;
 function tooltipText(text){
  const content=document.createElement('span');
  content.textContent=text;
