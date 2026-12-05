@@ -96,6 +96,8 @@ python backend/jalawatch.py --demo --output /tmp/jalawatch-demo
 
 Use the density raster to compare where estimated cages are concentrated. Gaussian smoothing spreads some of each block's weight beyond the water mask, and the export discards that portion. For overall counts, use the per-date total in `summary.json` or sum the zone counts in `counts.csv` for that date.
 
+Each PNG is scaled independently, with colors saturating at the 99th percentile of positive density values for that acquisition. The same color can represent different estimates on different dates. Compare numerical GeoTIFF values on a common grid with consistent processing settings.
+
 ## Website
 
 Use Node.js 22 or newer for local development and browser checks.
