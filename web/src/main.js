@@ -97,7 +97,13 @@ try {
    zoneList.replaceChildren(...over.map(z=>{
     const button=document.createElement('button');
     button.dataset.zone=z.id;
-    button.onclick=()=>chooseZone(z.id);
+    button.onclick=event=>{
+     const restoreFocus=event.detail===0&&document.activeElement===button;
+     chooseZone(z.id);
+     if(restoreFocus){
+      zoneList.querySelector(`button[data-zone="${CSS.escape(button.dataset.zone)}"]`)?.focus({preventScroll:true});
+     }
+    };
     const name=document.createElement('span');
     name.append(document.createElement('i'),z.name);
     const counts=document.createElement('span');
