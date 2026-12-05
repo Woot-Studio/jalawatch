@@ -119,7 +119,18 @@ The optional **GitHub Pages** workflow (`.github/workflows/deploy.yml`) runs onl
 
 ```bash
 python -m unittest discover -s backend -p 'test_*.py'
-cd web && npm run build && npm run preview -- --port 4173 &
+```
+
+Install the website dependencies as shown above. From the repository root, build the site and start the preview server.
+
+```bash
+npm --prefix web run build
+npm --prefix web run preview -- --host 127.0.0.1 --port 4173 --strictPort
+```
+
+After Vite prints the preview URL, run the browser check from the repository root in a second terminal. Set `CHROMIUM_PATH` to the installed Chromium executable.
+
+```bash
 JALAWATCH_URL=http://localhost:4173/ CHROMIUM_PATH=/path/to/chromium node web/tests/visual-check.mjs
 ```
 
