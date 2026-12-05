@@ -1,10 +1,11 @@
 import './style.css';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import Chart from 'chart.js/auto';
+import {Chart, LineController, LineElement, PointElement, CategoryScale, LinearScale, Filler, Tooltip} from 'chart.js';
 import {gsap} from 'gsap';
 import {ScrollTrigger} from 'gsap/ScrollTrigger';
 import {sonar,landscape,underwater} from './scene';
+Chart.register(LineController, LineElement, PointElement, CategoryScale, LinearScale, Filler, Tooltip);
 gsap.registerPlugin(ScrollTrigger);
 const dataUrl = (name)=>`${import.meta.env.BASE_URL}data/${name}`;
 const fmt=n=>new Intl.NumberFormat('en-US').format(n);
@@ -48,7 +49,7 @@ try {
  L.control.attribution({prefix:false}).addAttribution((data.synthetic?'Illustrative reservoir outline':'Reservoir outline: NISAR radar mask')+' · Zones & capacity limits are illustrative').addTo(map);
  zonesLayer=L.geoJSON(zones,{style:()=>({weight:1,fillOpacity:.12}),onEachFeature:(f,layer)=>{layer.on('click',()=>chooseZone(f.properties.id));layer.bindTooltip(f.properties.name,{className:'zone-tooltip',sticky:true});}}).addTo(map);
  dotsLayer=L.layerGroup().addTo(map);blockLayer=L.layerGroup().addTo(map);
- chart=new Chart(document.querySelector('#trend'),{type:'line',data:{labels:snapshots.map(s=>shortDate(s.date)),datasets:[{data:[],borderColor:'#67D9AB',backgroundColor:'#67D9AB18',fill:true,borderWidth:2,pointRadius:2,tension:.3}]},options:{locale:'en-US',responsive:true,maintainAspectRatio:false,animation:reduced?false:{duration:400},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${fmt(ctx.raw)} estimated cages`}}},scales:{x:{ticks:{color:'#A8ACD2',font:{size:9},maxTicksLimit:4},grid:{display:false}},y:{ticks:{color:'#A8ACD2',font:{size:9},maxTicksLimit:3},grid:{color:'#ffffff0d'}}}}});
+ chart=new Chart(document.querySelector('#trend'),{type:'line',data:{labels:snapshots.map(s=>shortDate(s.date)),datasets:[{data:[],borderColor:'#67D9AB',backgroundColor:'#67D9AB18',fill:true,borderWidth:2,pointRadius:2,tension:.3}]},options:{locale:'en-US',responsive:true,maintainAspectRatio:false,animation:reduced?false:{duration:400},plugins:{tooltip:{callbacks:{label:ctx=>`${fmt(ctx.raw)} estimated cages`}}},scales:{x:{ticks:{color:'#A8ACD2',font:{size:9},maxTicksLimit:4},grid:{display:false}},y:{ticks:{color:'#A8ACD2',font:{size:9},maxTicksLimit:3},grid:{color:'#ffffff0d'}}}}});
  function chooseZone(id){selectedZone=id;document.querySelector('#zone-select').value=id;const layer=zonesLayer.getLayers().find(l=>l.feature.properties.id===id);map.fitBounds(layer.getBounds(),{padding:[50,35],maxZoom:13,animate:!reduced});update(current,false)}
  function update(index,animate=true){
   current=Number(index);const snap=snapshots[current],first=snapshots[0];
