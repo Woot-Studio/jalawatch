@@ -32,7 +32,7 @@ def load_geometry(path):
     return shape(obj.get('geometry', obj))
 
 def read_gcov(path):
-    # Stage 1: read the two covariance grids and their sibling geocoding metadata.
+    # Stage 1: validate geocoding metadata before reading the two covariance grids.
     with h5py.File(path) as f:
         candidates = []
         f.visititems(lambda name, obj: candidates.append(name) if isinstance(obj, h5py.Dataset) and name.endswith('/HHHH') else None)
@@ -40,10 +40,10 @@ def read_gcov(path):
             raise ValueError(f'{path}: HHHH not found')
         hh_ds = f[candidates[0]]
         group = hh_ds.parent
-        hh, hv = hh_ds[:], group['HVHV'][:]
-        if hh.shape != hv.shape or hh.ndim != 2:
+        hv_ds = group['HVHV']
+        if hh_ds.shape != hv_ds.shape or hh_ds.ndim != 2:
             raise ValueError('HHHH/HVHV must be 2D grids of the same size')
-        rows, cols = hh.shape
+        rows, cols = hh_ds.shape
         x, y = group['xCoordinates'], group['yCoordinates']
         if not rows or not cols or x.shape != (cols,) or y.shape != (rows,):
             raise ValueError('Grid coordinate axes must be nonempty 1D arrays matching the covariance grid shape')
@@ -55,8 +55,9 @@ def read_gcov(path):
         if dx <= 0 or dy >= 0 or not crs.is_projected or crs.axis_info[0].unit_name != 'metre':
             raise ValueError('Grid must be north-up, projected, and in metres')
         affine = from_origin(west, north, dx, -dy)
+        hh, hv = hh_ds[:], hv_ds[:]
         hh = np.where(hh == hh_ds.attrs.get('_FillValue', -9999), np.nan, hh)
-        hv = np.where(hv == group['HVHV'].attrs.get('_FillValue', -9999), np.nan, hv)
+        hv = np.where(hv == hv_ds.attrs.get('_FillValue', -9999), np.nan, hv)
         # Prefer identification metadata over filenames.
         stamp = f.get('/science/LSAR/identification/zeroDopplerStartTime')
         observed = stamp[()].decode()[:10] if stamp is not None else None
