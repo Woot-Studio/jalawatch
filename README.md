@@ -139,6 +139,21 @@ JALAWATCH_URL=http://localhost:4173/ CHROMIUM_PATH=/path/to/chromium node web/te
 
 The backend test writes a small synthetic HDF5 file, runs the non-demo input path and checks that CSV, GeoJSON and GeoTIFF outputs agree. The browser check uses Playwright at 1440 × 900 and checks layout overflow, the dashboard total, zone selection, the carousel, downloads, JavaScript errors and reduced motion. Screenshots go to `artifacts/`.
 
+The [Web deploy check](.github/workflows/web-deploy-check.yml) runs on pull requests that change the website or the workflow. It checks the Pages subpath, local fonts, keyboard controls, and dashboard behavior with real, sample, and failed data responses.
+
+To reproduce that check locally, stop the root-path preview above. Build with the Pages base path and start a new preview.
+
+```bash
+BASE_PATH=/jalawatch/ npm --prefix web run build
+npm --prefix web run preview -- --host localhost --port 4173 --strictPort
+```
+
+In the second terminal, run the check with the installed Chromium executable.
+
+```bash
+CHROMIUM_PATH=/path/to/chromium node web/tests/deploy-check.mjs
+```
+
 ## Limitations
 
 - **Single date so far.** Only the 6 Nov 2026 acquisition has been processed, so there is no trend or change detection yet.
