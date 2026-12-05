@@ -92,10 +92,11 @@ def pipeline(hh, hv, affine, crs, reservoir, args):
     polygon = transform_geometry(project, reservoir)
     # Stage 2: polygon crop, including physical array window.
     inside = geometry_mask([mapping(polygon)], hh.shape, affine, invert=True)
-    rows, cols = np.where(inside)
-    if len(rows) == 0:
+    rows = np.flatnonzero(inside.any(axis=1))
+    if rows.size == 0:
         raise ValueError('Reservoir polygon does not intersect the grid')
-    r0, r1, c0, c1 = rows.min(), rows.max()+1, cols.min(), cols.max()+1
+    cols = np.flatnonzero(inside.any(axis=0))
+    r0, r1, c0, c1 = rows[0], rows[-1]+1, cols[0], cols[-1]+1
     hh, hv, inside = hh[r0:r1,c0:c1], hv[r0:r1,c0:c1], inside[r0:r1,c0:c1]
     affine = affine * rasterio.Affine.translation(int(c0), int(r0))
     # Stage 3: calibrated linear covariance -> dB; invalid pixels stay invalid.
