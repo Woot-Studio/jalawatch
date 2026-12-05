@@ -49,7 +49,10 @@ class PipelineTest(unittest.TestCase):
             ('yCoordinates', [[9200000, 9199970]], 'coordinate axes'),
             ('yCoordinates', [], 'coordinate axes'),
             ('xCoordinates', [np.nan, 500020, 500040], 'finite'),
+            ('xCoordinates', [500000, np.nan, 500040], 'finite'),
             ('yCoordinates', [np.inf, 9199970], 'finite'),
+            ('xCoordinates', [500000, 500028, 500040], 'xCoordinates.*spacing'),
+            ('yCoordinates', [9200000, 9199960], 'yCoordinates.*spacing'),
             ('xCoordinateSpacing', np.nan, 'finite'),
             ('yCoordinateSpacing', -np.inf, 'finite'),
             ('projection', 4326, 'projected'),
@@ -69,12 +72,23 @@ class PipelineTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'NISAR_20261014.h5'
-            write_product(path, metadata)
-            hh, hv, affine, crs, _ = jw.read_gcov(path)
-            np.testing.assert_array_equal(hh, np.full((2, 3), 0.25))
-            np.testing.assert_array_equal(hv, np.full((2, 3), 0.125))
-            self.assertEqual(affine, rasterio.Affine(20, 0, 499990, 0, -30, 9200015))
-            self.assertEqual(crs.to_epsg(), 32748)
+            for dtype in (np.float32, np.float64):
+                with self.subTest(dtype=dtype):
+                    # Fractional spacings round at projected coordinate magnitudes.
+                    dx, dy = 20.01, -30.4
+                    write_product(path, {
+                        **metadata,
+                        'xCoordinates': (500000 + np.arange(3) * dx).astype(dtype),
+                        'yCoordinates': (9200000 + np.arange(2) * dy).astype(dtype),
+                        'xCoordinateSpacing': dx,
+                        'yCoordinateSpacing': dy,
+                    })
+                    hh, hv, affine, crs, _ = jw.read_gcov(path)
+                    np.testing.assert_array_equal(hh, np.full((2, 3), 0.25))
+                    np.testing.assert_array_equal(hv, np.full((2, 3), 0.125))
+                    self.assertEqual(affine, rasterio.Affine(dx, 0, 500000 - dx / 2,
+                                                           0, dy, 9200000 - dy / 2))
+                    self.assertEqual(crs.to_epsg(), 32748)
 
             for name, value, error in invalid_cases:
                 with self.subTest(name=name, value=value):
