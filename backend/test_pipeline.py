@@ -20,6 +20,34 @@ from shapely.geometry import box, mapping, shape
 import jalawatch as jw
 
 class PipelineTest(unittest.TestCase):
+    def test_cli_output_destinations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp)
+            (raw / 'input.h5').touch()
+            override = Path('custom output')
+            cases = [
+                (['--demo'], jw.ROOT / 'artifacts/demo'),
+                (['--raw', str(raw)], jw.ROOT / 'web/public/data'),
+                (['--demo', '--output', str(override)], override),
+                (['--raw', str(raw), '--output', str(override)], override),
+            ]
+            for options, expected in cases:
+                with (
+                    self.subTest(options=options),
+                    patch.object(sys, 'argv', ['jalawatch', *options]),
+                    patch.object(jw, 'LABEL', jw.LABEL),
+                    patch.object(jw, 'NOTE', jw.NOTE),
+                    patch.object(jw, 'read_gcov', return_value=(None, None, None, None, '2026-10-14')),
+                    patch.object(jw, 'publish') as publish,
+                ):
+                    if '--demo' in options:
+                        jw.main()
+                    else:
+                        with patch.object(jw, 'pipeline', return_value=([], None, None, None)):
+                            jw.main()
+                    self.assertEqual(publish.call_count, 1)
+                    self.assertEqual(publish.call_args.args[3], expected)
+
     def test_density_grid_does_not_bin_points_outside_north_or_west_edge(self):
         crs = jw.CRS.from_epsg(32748)
         unproject = Transformer.from_crs(crs, 4326, always_xy=True).transform
