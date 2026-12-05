@@ -20,6 +20,24 @@ from shapely.geometry import box, mapping, shape
 import jalawatch as jw
 
 class PipelineTest(unittest.TestCase):
+    def test_pipeline_distinguishes_missing_radar_data_from_no_detections(self):
+        crs = jw.CRS.from_epsg(32748)
+        unproject = Transformer.from_crs(crs, 4326, always_xy=True).transform
+        reservoir = jw.transform_geometry(unproject, box(500000, 9199980, 500020, 9200000))
+        affine = jw.from_origin(500000, 9200000, 10, 10)
+        args = SimpleNamespace(filter_size=1, water_db=-16, target_db=-10,
+                               min_pixels=1, cage_area=100)
+
+        hh = np.array([[np.nan, 0.001], [np.nan, 0.001]])
+        hv = np.array([[0.001, np.nan], [0.001, np.nan]])
+        with self.assertRaisesRegex(ValueError, 'No usable HH/HV samples'):
+            jw.pipeline(hh, hv, affine, crs, reservoir, args)
+
+        water_only = np.full((2, 2), 0.001)
+        records, water, _, _ = jw.pipeline(water_only, water_only, affine, crs, reservoir, args)
+        self.assertEqual(records, [])
+        self.assertTrue(water.all())
+
     def test_cli_output_destinations(self):
         with tempfile.TemporaryDirectory() as tmp:
             raw = Path(tmp)

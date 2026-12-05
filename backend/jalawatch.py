@@ -100,6 +100,8 @@ def pipeline(hh, hv, affine, crs, reservoir, args):
     affine = affine * rasterio.Affine.translation(int(c0), int(r0))
     # Stage 3: calibrated linear covariance -> dB; invalid pixels stay invalid.
     valid = inside & np.isfinite(hh) & np.isfinite(hv) & (hh > 0) & (hv > 0)
+    if not valid.any():
+        raise ValueError('No usable HH/HV samples inside the reservoir')
     hh_db = 10*np.log10(np.where(valid, hh, np.nan))
     hv_db = 10*np.log10(np.where(valid, hv, np.nan))
     # Stage 4: median speckle filter (odd window, configurable).
