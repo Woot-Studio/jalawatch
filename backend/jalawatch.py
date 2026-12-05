@@ -101,6 +101,10 @@ def pipeline(hh, hv, affine, crs, reservoir, args):
     # Stage 8 is performed per zone in publish(); stage 9 uses a count-weighted grid.
     return records, water, affine, crs
 
+def block_point(block):
+    center = block.centroid
+    return center if block.contains(center) else block.representative_point()
+
 def publish(snapshots, reservoir, zones, output, args):
     output.mkdir(parents=True, exist_ok=True)
     zone_features = zones['features']
@@ -112,7 +116,7 @@ def publish(snapshots, reservoir, zones, output, args):
         density = np.zeros(water.shape, dtype='float32')
         project = Transformer.from_crs(4326, crs, always_xy=True).transform
         for i, rec in enumerate(records):
-            center = rec['geometry'].centroid
+            center = block_point(rec['geometry'])
             zone = next((j for j,g in enumerate(zone_geoms) if g.covers(center)), None)
             if zone is None:
                 continue
@@ -191,7 +195,7 @@ def main():
             weights=np.array([.29,.23,.19,.17,.12]); targets=np.floor(weights*total).astype(int); targets[0]+=total-targets.sum()
             dated=[]
             for j,g in enumerate(zone_geoms):
-                subset=[rec.copy() for rec in records if g.covers(rec['geometry'].centroid)]
+                subset=[rec.copy() for rec in records if g.covers(block_point(rec['geometry']))]
                 if not subset: raise ValueError('Demo zone has no candidates')
                 for i,rec in enumerate(subset):
                     rec['count']=int(targets[j]//len(subset)+(i<targets[j]%len(subset)))

@@ -52,7 +52,7 @@ The `.h5` file is not committed (it is large). Download it yourself from ASF and
 5. Water mask from HV (`--water-db`); internal holes are filled so bright cage candidates survive. With `--water-db 0` the mask is effectively the radar-derived reservoir polygon.
 6. Bright targets: HH > `--target-db` inside the water mask.
 7. Eight-connected components form candidate cage blocks; blocks smaller than `--min-pixels` are dropped.
-8. Cage count per block = block area / `--cage-area` (assumed 100 m² per cage), summed per zone by block centroid. Zone status: Safe ≤ 80% of the limit, Watch > 80%, Over limit > 100%.
+8. Cage count per block = block area / `--cage-area` (assumed 100 m² per cage), summed per zone by block centroid (an interior point is used if the centroid falls outside the block or on its boundary). Zone status: Safe ≤ 80% of the limit, Watch > 80%, Over limit > 100%.
 9. Count-weighted density grid with Gaussian smoothing (`--density-sigma`, in pixels), saved as GeoTIFF and PNG.
 
 ### Reproducing the published result
@@ -89,7 +89,7 @@ python backend/jalawatch.py --demo --output /tmp/jalawatch-demo
 | --- | --- |
 | `summary.json` | Per-date and per-zone totals and the run parameters, loaded by the site |
 | `counts.csv` | Date, zone, estimated count, block area (m²), illustrative limit, density (cages/ha), status, label and note |
-| `cages.geojson` | Candidate blocks as centroid points and polygons; filter `properties.kind` (`point` or `block`) to avoid double counting |
+| `cages.geojson` | Candidate blocks as representative points and polygons; filter `properties.kind` (`point` or `block`) to avoid double counting |
 | `density-YYYY-MM-DD.tif` | Georeferenced float32 grid, estimated cages per cell, NoData −9999 outside water |
 | `density-YYYY-MM-DD.png` | RGBA visualization of the density grid (not georeferenced) |
 | `zones.geojson`, `reservoir.geojson` | Geometry drawn by the map |
