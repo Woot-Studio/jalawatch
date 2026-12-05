@@ -54,6 +54,17 @@ def read_gcov(path):
         crs = CRS.from_epsg(int(group['projection'][()]))
         if dx <= 0 or dy >= 0 or not crs.is_projected or crs.axis_info[0].unit_name != 'metre':
             raise ValueError('Grid must be north-up, projected, and in metres')
+        for axis, spacing in ((x, dx), (y, dy)):
+            coordinates = axis.astype('float64')[:]
+            name = axis.name.rsplit('/', 1)[-1]
+            if not np.isfinite(coordinates).all():
+                raise ValueError(f'{name} must contain finite coordinates')
+            # Consecutive centers are rounded at their stored coordinate precision.
+            precision = axis.dtype if axis.dtype.kind == 'f' else np.dtype('float64')
+            magnitudes = np.abs(coordinates)
+            tolerance = 2 * np.finfo(precision).eps * np.maximum(magnitudes[:-1], magnitudes[1:])
+            if not np.all(np.abs(np.diff(coordinates) - spacing) <= tolerance):
+                raise ValueError(f'{name} does not match its declared coordinate spacing')
         affine = from_origin(west, north, dx, -dy)
         hh, hv = hh_ds[:], hv_ds[:]
         hh = np.where(hh == hh_ds.attrs.get('_FillValue', -9999), np.nan, hh)
