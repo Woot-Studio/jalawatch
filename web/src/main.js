@@ -9,6 +9,11 @@ Chart.register(LineController, LineElement, PointElement, CategoryScale, LinearS
 gsap.registerPlugin(ScrollTrigger);
 const dataUrl = (name)=>`${import.meta.env.BASE_URL}data/${name}`;
 const fmt=n=>new Intl.NumberFormat('en-US').format(n);
+function tooltipText(text){
+ const content=document.createElement('span');
+ content.textContent=text;
+ return content;
+}
 const shortDate=s=>new Date(s+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
 const note='estimate, needs field validation';
 const app=document.querySelector('#app');
@@ -29,7 +34,7 @@ try {
  let selectedZone=initialZones[0].id;
  document.querySelector('#date-slider').max=snapshots.length-1;if(snapshots.length<2)document.querySelector('#date-slider').disabled=true;
  document.querySelector('.date-ticks').innerHTML=snapshots.map(s=>`<span>${shortDate(s.date)}</span>`).join('');
- document.querySelector('#zone-select').innerHTML=initialZones.map(z=>`<option value="${z.id}">${z.name}</option>`).join('');
+ document.querySelector('#zone-select').replaceChildren(...initialZones.map(z=>new Option(z.name,z.id)));
  const source=data.label;
  const product=data.synthetic?'Synthetic radar data':'NISAR L2 GCOV · HH / HV';
  document.querySelectorAll('[data-product]').forEach(el=>el.textContent=product);
@@ -49,7 +54,7 @@ try {
  // Local vector basemap: no network tiles, matching the illustrative radar scene.
  const bounds=L.geoJSON(reservoir).getBounds();map.fitBounds(bounds,{padding:[25,12]});
  L.control.attribution({prefix:false}).addAttribution((data.synthetic?'Illustrative reservoir outline':'Reservoir outline: NISAR radar mask')+' · Zones & capacity limits are illustrative').addTo(map);
- zonesLayer=L.geoJSON(zones,{style:()=>({weight:1,fillOpacity:.12}),onEachFeature:(f,layer)=>{layer.on('click',()=>chooseZone(f.properties.id));layer.bindTooltip(f.properties.name,{className:'zone-tooltip',sticky:true});}}).addTo(map);
+ zonesLayer=L.geoJSON(zones,{style:()=>({weight:1,fillOpacity:.12}),onEachFeature:(f,layer)=>{layer.on('click',()=>chooseZone(f.properties.id));layer.bindTooltip(tooltipText(f.properties.name),{className:'zone-tooltip',sticky:true});}}).addTo(map);
  dotsLayer=L.layerGroup().addTo(map);blockLayer=L.layerGroup().addTo(map);
  chart=new Chart(document.querySelector('#trend'),{type:'line',data:{labels:snapshots.map(s=>shortDate(s.date)),datasets:[{data:[],borderColor:'#67D9AB',backgroundColor:'#67D9AB18',fill:true,borderWidth:2,pointRadius:2,tension:.3}]},options:{locale:'en-US',responsive:true,maintainAspectRatio:false,animation:reduced?false:{duration:400},plugins:{tooltip:{callbacks:{label:ctx=>`${fmt(ctx.raw)} estimated cages`}}},scales:{x:{ticks:{color:'#A8ACD2',font:{size:9},maxTicksLimit:4},grid:{display:false}},y:{ticks:{color:'#A8ACD2',font:{size:9},maxTicksLimit:3},grid:{color:'#ffffff0d'}}}}});
  function chooseZone(id){
@@ -71,7 +76,7 @@ try {
   gsap.killTweensOf(total);if(animate&&!reduced){const state={n:Number(total.dataset.value||0)};gsap.to(state,{n:snap.total,duration:1.1,ease:'power2.out',onUpdate:()=>total.textContent=fmt(Math.round(state.n))});}else total.textContent=fmt(snap.total);total.dataset.value=snap.total;
   zonesLayer.eachLayer(layer=>{const z=snap.zones.find(z=>z.id===layer.feature.properties.id);layer.setStyle({color:statusColor(z.status),fillColor:statusColor(z.status),fillOpacity:z.id===selectedZone?.28:.1,weight:z.id===selectedZone?2:1,className:z.status==='Over limit'?'zone-over':''});layer.getElement()?.classList.toggle('zone-over',z.status==='Over limit');});
   dotsLayer.clearLayers();blockLayer.clearLayers();
-  cages.features.filter(f=>f.properties.date===snap.date).forEach(f=>{const z=snap.zones.find(z=>z.id===f.properties.zone);if(f.properties.kind==='point'){L.circleMarker([f.geometry.coordinates[1],f.geometry.coordinates[0]],{radius:2.3,stroke:false,fillColor:statusColor(z.status),fillOpacity:.85,className:'cage-dot'}).bindTooltip(`${z.name} · ${fmt(f.properties.count)} estimated cages`).addTo(dotsLayer);}else L.geoJSON(f,{style:{color:statusColor(z.status),weight:.6,fillOpacity:.14,interactive:false}}).addTo(blockLayer);});
+  cages.features.filter(f=>f.properties.date===snap.date).forEach(f=>{const z=snap.zones.find(z=>z.id===f.properties.zone);if(f.properties.kind==='point'){L.circleMarker([f.geometry.coordinates[1],f.geometry.coordinates[0]],{radius:2.3,stroke:false,fillColor:statusColor(z.status),fillOpacity:.85,className:'cage-dot'}).bindTooltip(tooltipText(`${z.name} · ${fmt(f.properties.count)} estimated cages`)).addTo(dotsLayer);}else L.geoJSON(f,{style:{color:statusColor(z.status),weight:.6,fillOpacity:.14,interactive:false}}).addTo(blockLayer);});
   const mine=snap.zones.find(z=>z.id===selectedZone),original=first.zones.find(z=>z.id===selectedZone);
   document.querySelector('#my-zone').innerHTML=`<div class="my-zone-stats"><strong>${fmt(mine.count)} <small>cages</small></strong><span style="color:${statusColor(mine.status)}">${mine.status}</span></div><p>${fmt(mine.density)} cages/ha ${snapshots.length<2?'<span>· block area '+fmt(Math.round(mine.area_m2/1e4*10)/10)+' ha</span>':`<span>· ${mine.count-original.count>=0?'+':''}${fmt(mine.count-original.count)} since ${shortDate(first.date)}</span>`}</p>`;
   chart.data.datasets[0].data=snapshots.map(s=>trendMode==='total'?s.total:s.zones.find(z=>z.id===selectedZone).count);
@@ -80,8 +85,24 @@ try {
   chart.canvas.setAttribute('aria-label',`${scope} estimated cages. ${estimates.join('; ')}.`);
   chart.data.datasets[0].pointRadius=snapshots.map((_,i)=>i===current?5:1.5);chart.update();
   const over=snap.zones.filter(z=>z.count>z.limit);document.querySelector('#over-count').textContent=`${over.length} ${over.length===1?'zone':'zones'}`;
-  document.querySelector('#zone-list').innerHTML=over.length?over.map(z=>`<button data-zone="${z.id}"><span><i></i>${z.name}</span><span>${fmt(z.count)} <small>/ ${fmt(z.limit)}</small> ↗</span></button>`).join(''):'<p>No zones over the limit.</p>';
-  document.querySelectorAll('[data-zone]').forEach(b=>b.onclick=()=>chooseZone(b.dataset.zone));
+  const zoneList=document.querySelector('#zone-list');
+  if(!over.length){
+   zoneList.innerHTML='<p>No zones over the limit.</p>';
+  }else{
+   zoneList.replaceChildren(...over.map(z=>{
+    const button=document.createElement('button');
+    button.dataset.zone=z.id;
+    button.onclick=()=>chooseZone(z.id);
+    const name=document.createElement('span');
+    name.append(document.createElement('i'),z.name);
+    const counts=document.createElement('span');
+    const limit=document.createElement('small');
+    limit.textContent=`/ ${fmt(z.limit)}`;
+    counts.append(`${fmt(z.count)} `,limit,' ↗');
+    button.append(name,counts);
+    return button;
+   }));
+  }
  }
  document.querySelectorAll('[data-trend]').forEach(b=>b.onclick=()=>{trendMode=b.dataset.trend;document.querySelectorAll('[data-trend]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));update(current,false)});
  document.querySelector('#zone-select').onchange=e=>chooseZone(e.target.value);

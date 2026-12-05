@@ -128,7 +128,32 @@ try {
   });
   await errorPage.unroute(zoneData);
  }
- console.log(JSON.stringify({pagesSubpath:true,localFonts:true,overLimitClasses:true,keyboardCarousel:true,dashboardLoadFailures:true,customZoneIds:true,numericZoneIds:true,failures}));
+ const zoneName='West <Central> & East';
+ await errorPage.route(/\/data\/(summary\.json|zones\.geojson)$/,async route=>{
+  const response=await route.fetch();
+  const json=await response.json();
+  if(json.snapshots){
+   for(const snapshot of json.snapshots)snapshot.zones.find(zone=>zone.id==='Z-02').name=zoneName;
+  }else{
+   json.features.find(feature=>feature.properties.id==='Z-02').properties.name=zoneName;
+  }
+  await route.fulfill({response,json});
+ });
+ await errorPage.reload();
+ const select=errorPage.locator('#zone-select');
+ await expect(select.locator('option[value="Z-02"]')).toHaveText(zoneName);
+ await select.selectOption('Z-03');
+ const button=errorPage.locator('#zone-list [data-zone="Z-02"]');
+ await expect(button.locator('span').first()).toHaveText(zoneName);
+ await button.click();
+ await expect(select).toHaveValue('Z-02');
+ await expect(errorPage.locator('#my-zone strong')).toHaveText('6,672 cages');
+ const zoneLayer=errorPage.locator('#map path.zone-over').nth(1);
+ await zoneLayer.dispatchEvent('mouseover');
+ await expect(errorPage.locator('.zone-tooltip')).toHaveText(zoneName);
+ await errorPage.locator('#map .cage-dot').first().dispatchEvent('mouseover');
+ await expect(errorPage.locator('.leaflet-tooltip:not(.zone-tooltip)')).toHaveText(zoneName+' · 10 estimated cages');
+ console.log(JSON.stringify({pagesSubpath:true,localFonts:true,overLimitClasses:true,keyboardCarousel:true,dashboardLoadFailures:true,customZoneIds:true,numericZoneIds:true,literalZoneNames:true,failures}));
 } finally {
  await browser.close();
 }
