@@ -43,12 +43,18 @@ def read_gcov(path):
         hh, hv = hh_ds[:], group['HVHV'][:]
         if hh.shape != hv.shape or hh.ndim != 2:
             raise ValueError('HHHH/HVHV must be 2D grids of the same size')
-        x, y = group['xCoordinates'][:], group['yCoordinates'][:]
+        rows, cols = hh.shape
+        x, y = group['xCoordinates'], group['yCoordinates']
+        if not rows or not cols or x.shape != (cols,) or y.shape != (rows,):
+            raise ValueError('Grid coordinate axes must be nonempty 1D arrays matching the covariance grid shape')
         dx, dy = float(group['xCoordinateSpacing'][()]), float(group['yCoordinateSpacing'][()])
+        west, north = float(x[0]) - dx / 2, float(y[0]) - dy / 2
+        if not all(map(math.isfinite, (west, north, dx, dy))):
+            raise ValueError('Grid origin and coordinate spacings must be finite')
         crs = CRS.from_epsg(int(group['projection'][()]))
         if dx <= 0 or dy >= 0 or not crs.is_projected or crs.axis_info[0].unit_name != 'metre':
             raise ValueError('Grid must be north-up, projected, and in metres')
-        affine = from_origin(float(x[0])-dx/2, float(y[0])-dy/2, dx, -dy)
+        affine = from_origin(west, north, dx, -dy)
         hh = np.where(hh == hh_ds.attrs.get('_FillValue', -9999), np.nan, hh)
         hv = np.where(hv == group['HVHV'].attrs.get('_FillValue', -9999), np.nan, hv)
         # Prefer identification metadata over filenames.

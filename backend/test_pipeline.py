@@ -18,6 +18,48 @@ from shapely.geometry import box, mapping, shape
 import jalawatch as jw
 
 class PipelineTest(unittest.TestCase):
+    def test_read_gcov_validates_coordinate_metadata(self):
+        metadata = {
+            'xCoordinates': [500000, 500020, 500040],
+            'yCoordinates': [9200000, 9199970],
+            'xCoordinateSpacing': 20,
+            'yCoordinateSpacing': -30,
+            'projection': 32748,
+        }
+        invalid_cases = (
+            ('xCoordinates', [500000, 500020], 'coordinate axes'),
+            ('yCoordinates', [[9200000, 9199970]], 'coordinate axes'),
+            ('yCoordinates', [], 'coordinate axes'),
+            ('xCoordinates', [np.nan, 500020, 500040], 'finite'),
+            ('yCoordinates', [np.inf, 9199970], 'finite'),
+            ('xCoordinateSpacing', np.nan, 'finite'),
+            ('yCoordinateSpacing', -np.inf, 'finite'),
+        )
+        def write_product(path, coordinates):
+            with h5py.File(path, 'w') as product:
+                grid = product.create_group('/science/LSAR/GCOV/grids/frequencyA')
+                grid['HHHH'] = np.full((2, 3), 0.25)
+                grid['HVHV'] = np.full((2, 3), 0.125)
+                for name, value in coordinates.items():
+                    grid[name] = value
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'NISAR_20261014.h5'
+            write_product(path, metadata)
+            hh, hv, affine, crs, _ = jw.read_gcov(path)
+            np.testing.assert_array_equal(hh, np.full((2, 3), 0.25))
+            np.testing.assert_array_equal(hv, np.full((2, 3), 0.125))
+            self.assertEqual(affine, rasterio.Affine(20, 0, 499990, 0, -30, 9200015))
+            self.assertEqual(crs.to_epsg(), 32748)
+
+            for name, value, error in invalid_cases:
+                with self.subTest(name=name, value=value):
+                    write_product(path, {**metadata, name: value})
+                    with patch.object(jw, 'from_origin') as from_origin:
+                        with self.assertRaisesRegex(ValueError, error):
+                            jw.read_gcov(path)
+                        from_origin.assert_not_called()
+
     def test_cli_rejects_nonfinite_parameters_before_loading_inputs(self):
         for option in ('--target-db', '--water-db', '--cage-area', '--density-sigma'):
             for value in ('nan', 'inf', '-inf'):
