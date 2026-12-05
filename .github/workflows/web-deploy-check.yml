@@ -1,0 +1,40 @@
+name: Web deploy check
+
+on:
+  pull_request:
+    paths:
+      - 'web/**'
+      - '.github/workflows/web-deploy-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    env:
+      BASE_PATH: /jalawatch/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Check the production preview
+        timeout-minutes: 3
+        run: |
+          node_modules/.bin/vite preview --host localhost --port 4173 --strictPort &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --output /dev/null \
+            --retry 30 --retry-connrefused --retry-delay 1 --retry-max-time 30 --max-time 2 \
+            http://localhost:4173/jalawatch/
+          node tests/deploy-check.mjs
