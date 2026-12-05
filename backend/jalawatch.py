@@ -151,6 +151,9 @@ def zone_control_key(zone_id):
 
 def publish(snapshots, reservoir, zones, output, args):
     zone_features = zones['features']
+    if not zone_features:
+        raise ValueError('Zone FeatureCollection must contain at least one feature')
+
     csv_ids, control_ids = {}, {}
     for index, zone in enumerate(zone_features, start=1):
         props = zone['properties']

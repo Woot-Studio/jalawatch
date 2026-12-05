@@ -175,6 +175,27 @@ class PipelineTest(unittest.TestCase):
                     self.assertEqual(error.exception.code, 2)
                     self.assertIn(f'{option}: expected a finite number', stderr.getvalue())
 
+    def test_publisher_rejects_empty_zones_before_touching_outputs(self):
+        polygon = box(107, -7, 107.01, -6.99)
+        zones = {'type': 'FeatureCollection', 'features': []}
+        snapshots = [('2026-10-14', [], np.ones((1, 1), dtype=bool),
+                      jw.from_origin(500000, 9200000, 10, 10), jw.CRS.from_epsg(32748))]
+        args = SimpleNamespace(demo=False, density_sigma=1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'published'
+            with self.assertRaisesRegex(ValueError, 'Zone FeatureCollection must contain at least one feature'):
+                jw.publish(snapshots, polygon, zones, out, args)
+            self.assertFalse(out.exists())
+
+            out.mkdir()
+            counts = out / 'counts.csv'
+            counts.write_bytes(b'previous counts')
+            with self.assertRaises(ValueError):
+                jw.publish(snapshots, polygon, zones, out, args)
+            self.assertEqual(list(out.iterdir()), [counts])
+            self.assertEqual(counts.read_bytes(), b'previous counts')
+
     def test_publisher_rejects_invalid_zone_area_before_touching_outputs(self):
         polygon = box(107, -7, 107.01, -6.99)
         geometry = mapping(polygon)
