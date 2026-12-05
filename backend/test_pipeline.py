@@ -402,7 +402,10 @@ class PipelineTest(unittest.TestCase):
                 product['/science/LSAR/identification/zeroDopplerStartTime'][()] = b'2026-10-16T00:00:00'
             command = [sys.executable, str(jw.ROOT/'backend/jalawatch.py'),
                        '--raw', str(raw), '--output', str(out)]
-            subprocess.run(command, check=True, capture_output=True)
+            result = subprocess.run(command, capture_output=True, text=True, encoding='ascii',
+                                    env={**os.environ, 'PYTHONIOENCODING': 'ascii'})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('2 date(s)', result.stdout)
             summary=json.loads((out/'summary.json').read_text());snap=summary['snapshots'][0]
             self.assertEqual([entry['date'] for entry in summary['snapshots']], ['2026-10-14', '2026-10-16'])
             self.assertEqual(summary['density'], 'density-2026-10-16')

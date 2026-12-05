@@ -4,6 +4,7 @@ import argparse
 import csv
 import json
 import math
+import sys
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -302,4 +303,6 @@ def main():
         p.error('Duplicate acquisition dates; merge products into one grid per date first')
     publish(snapshots,reservoir,zones,args.output,args)
 
-if __name__=='__main__': main()
+if __name__ == '__main__':
+    sys.stdout.reconfigure(errors='backslashreplace')
+    main()
