@@ -4,7 +4,8 @@ import {chromium, expect} from '@playwright/test';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
 const failures=[];page.on('pageerror',e=>failures.push(e.message));page.on('response',r=>{if(r.status()>=400)failures.push(`${r.status()} ${r.url()}`)});
-await page.goto('http://localhost:4173/jalawatch/');await page.evaluate(()=>document.fonts.ready);
+const previewUrl='http://localhost:4173/jalawatch/';
+await page.goto(previewUrl);await page.evaluate(()=>document.fonts.ready);
 const skipLink=page.getByRole('link',{name:'Skip to main content'});
 await expect(skipLink).toBeAttached();
 await expect(skipLink).not.toBeInViewport();
@@ -71,6 +72,24 @@ await expect(dateSlider).toHaveAccessibleName('Acquisition date');
 await expect(dateSlider).toBeDisabled();
 await expect(dateSlider).toHaveAttribute('aria-valuetext','6 Nov 2026');
 await expect(page.locator('#current-date')).toHaveText('6 Nov 2026');
+async function expectDensityExports(directory, density){
+ for(const [extension, signature] of [
+  ['png',/^89504e470d0a1a0a/],
+  ['tif',/^(49492a00|4d4d002a)/],
+ ]){
+  const filename=`${density}.${extension}`;
+  await expect(page.locator(`#download-${extension}`)).toHaveAttribute('href',`/jalawatch/data/${filename}`);
+  const url=new URL(`${directory}/${filename}`,previewUrl).href;
+  const response=await page.request.get(url,{maxRedirects:0});
+  await expect(response).toBeOK();
+  expect((await response.body()).subarray(0,8).toString('hex'),url).toMatch(signature);
+ }
+}
+const realSummary=await page.request.get(new URL('data/summary.json',previewUrl).href);
+await expect(realSummary).toBeOK();
+await expectDensityExports('data',(await realSummary.json()).density);
+const demoSummaryUrl=new URL('../public/data-demo-backup/summary.json',import.meta.url);
+const demoSummary=JSON.parse(await fs.readFile(demoSummaryUrl,'utf8'));
 await page.route('**/data/*', route=>route.fulfill({path:fileURLToPath(new URL('../public/data-demo-backup/'+route.request().url().split('/').pop(),import.meta.url))}));
 await page.reload();
 await expect(page.locator('#zone-select')).toHaveValue('Z-01');
@@ -90,8 +109,9 @@ await expect(page.locator('#dashboard [data-provenance]')).toHaveText('Sample da
 await expect(page.locator('#density-image')).toHaveAttribute('alt',/Sample data · 26 Oct 2026$/);
 await expect(page.locator('body')).not.toContainText('6 Nov 2026');
 await expect(page.locator('body')).not.toContainText('Real NISAR data');
+await expectDensityExports('data-demo-backup',demoSummary.density);
 await page.route('**/data/summary.json', async route=>{
- const summary=JSON.parse(await fs.readFile(new URL('../public/data-demo-backup/summary.json',import.meta.url),'utf8'));
+ const summary=structuredClone(demoSummary);
  summary.snapshots[1].total=summary.snapshots[0].total;
  await route.fulfill({json:summary});
 },{times:1});
@@ -197,7 +217,7 @@ try {
  await expect(errorPage.locator('.zone-tooltip')).toHaveText(zoneName);
  await errorPage.locator('#map .cage-dot').first().dispatchEvent('mouseover');
  await expect(errorPage.locator('.leaflet-tooltip:not(.zone-tooltip)')).toHaveText(zoneName+' · 10 estimated cages');
- console.log(JSON.stringify({pagesSubpath:true,localFonts:true,overLimitClasses:true,keyboardCarousel:true,dashboardLoadFailures:true,customZoneIds:true,numericZoneIds:true,literalZoneNames:true,failures}));
+ console.log(JSON.stringify({pagesSubpath:true,densityExports:true,localFonts:true,overLimitClasses:true,keyboardCarousel:true,dashboardLoadFailures:true,customZoneIds:true,numericZoneIds:true,literalZoneNames:true,failures}));
 } finally {
  await browser.close();
 }
