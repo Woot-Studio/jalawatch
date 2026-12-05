@@ -236,7 +236,7 @@ def main():
     p.add_argument('--raw',type=Path,default=ROOT/'data/raw',help='folder with NISAR L2 GCOV .h5 files (default: data/raw)')
     p.add_argument('--reservoir',type=Path,default=ROOT/'backend/reservoir.geojson',help='reservoir outline GeoJSON in EPSG:4326')
     p.add_argument('--zones',type=Path,default=ROOT/'backend/zones.geojson',help='zone FeatureCollection in EPSG:4326 with id, name, limit, area_ha')
-    p.add_argument('--output',type=Path,default=ROOT/'web/public/data',help='output folder (default: web/public/data)')
+    p.add_argument('--output',type=Path,help='output folder (defaults to artifacts/demo with --demo and web/public/data otherwise)')
     p.add_argument('--target-db',type=finite_float,default=-10,help='bright-target HH threshold in dB')
     p.add_argument('--water-db',type=finite_float,default=-16,help='water mask HV threshold in dB (pixels below are water)')
     p.add_argument('--filter-size',type=int,default=3,help='median speckle filter window, odd number of pixels')
@@ -244,6 +244,8 @@ def main():
     p.add_argument('--cage-area',type=finite_float,default=100,help='assumed area of one cage in m2')
     p.add_argument('--density-sigma',type=finite_float,default=30,help='Gaussian smoothing sigma for the density grid, in pixels')
     args=p.parse_args()
+    if args.output is None:
+        args.output = ROOT / ('artifacts/demo' if args.demo else 'web/public/data')
     global LABEL, NOTE
     if not args.demo:
         LABEL, NOTE = 'Real NISAR data', 'automated estimate, needs field validation'  # REAL_LABEL

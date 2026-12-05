@@ -78,8 +78,10 @@ python backend/jalawatch.py \
 ### Demo mode
 
 ```bash
-python backend/jalawatch.py --demo --output /tmp/jalawatch-demo
+python backend/jalawatch.py --demo
 ```
+
+`--demo` writes to the Git-ignored `artifacts/demo/` directory by default. Use `--output` to choose a different directory in either mode.
 
 `--demo` runs the same detection steps on a seeded synthetic radar grid (seed 42) with the illustrative geometry in `backend/reservoir.geojson` and `backend/zones.geojson`, over seven fake dates. Its counts are tuned to match the original design mock-up and say nothing about detection accuracy. The earlier demo output is kept in `web/public/data-demo-backup/` for reference; the live site uses the real NISAR output.
 
