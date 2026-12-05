@@ -21,13 +21,15 @@ app.innerHTML=`
 <section id="about" class="section about"><div class="section-heading"><div><h2>From signal to story.</h2><p>About the data and how we read it.</p></div><span class="outline-chip" data-product></span></div><div class="about-grid"><div class="radar-visual"><img id="density-image" alt="Estimated fish cage density map of Jatiluhur Reservoir"/><div class="radar-orbit"></div><span id="density-caption"></span><small>estimate, needs field validation</small></div><div class="method"><h3>Nine steps to read Jatiluhur</h3><ol class="pipeline">${['Read HHHH / HVHV with h5py','Clip to the reservoir polygon','Convert to dB','Speckle filter','Water mask','Bright-target threshold','Cluster into cage blocks','Estimate count & area per zone','Build the density grid'].map((s,i)=>`<li style="--step:${i}"><span>${String(i+1).padStart(2,'0')}</span>${s}</li>`).join('')}</ol><p class="pipeline-caption">Offline batch processing · no server, no database</p></div></div><div class="about-bottom"><div class="validation"><span class="outline-chip">Needs validation</span><h3>Radar gives the clues.<br>The field gives the certainty.</h3><p>Our hypothesis: calm water looks dark on radar, while fish cages can show up as bright spots. Every estimate needs a visual check against Google Earth imagery and still requires field validation.</p></div><div id="downloads"><h3>Download processed data</h3><p id="download-provenance">${note}</p><div class="download-links"><a download href="${dataUrl('counts.csv')}"><span><b>CSV</b>Count & area per date and zone</span><span>↓</span></a><a download href="${dataUrl('cages.geojson')}"><span><b>GeoJSON</b>Candidate points & cage blocks</span><span>↓</span></a><a id="download-png" download><span><b>PNG</b>Density grid visualization</span><span>↓</span></a><a id="download-tif" download><span><b>GeoTIFF</b>Georeferenced density grid</span><span>↓</span></a></div></div></div><footer><a class="wordmark" href="#hero">${sonar} JALAWATCH</a><span>NASA Space Apps 2026 concept</span><span id="source-credit"></span><a href="#hero">Back to the surface ↑</a></footer></section></main>`;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const statusColor=s=>s==='Safe'?'#67D9AB':s==='Watch'?'#F3D56C':'#FF5277';
-let map, zonesLayer, dotsLayer, blockLayer, chart, selectedZone='Z-01', current=0, trendMode='zone';
+let map, zonesLayer, dotsLayer, blockLayer, chart, current=0, trendMode='zone';
 try {
  const [data,zones,cages,reservoir]=await Promise.all(['summary.json','zones.geojson','cages.geojson','reservoir.geojson'].map(async f=>{const r=await fetch(dataUrl(f));if(!r.ok)throw Error(f);return r.json()}));
  const snapshots=data.snapshots;
+ const initialZones=snapshots[0].zones;
+ let selectedZone=initialZones[0].id;
  document.querySelector('#date-slider').max=snapshots.length-1;if(snapshots.length<2)document.querySelector('#date-slider').disabled=true;
  document.querySelector('.date-ticks').innerHTML=snapshots.map(s=>`<span>${shortDate(s.date)}</span>`).join('');
- document.querySelector('#zone-select').innerHTML=snapshots[0].zones.map(z=>`<option value="${z.id}">${z.name}</option>`).join('');
+ document.querySelector('#zone-select').innerHTML=initialZones.map(z=>`<option value="${z.id}">${z.name}</option>`).join('');
  const source=data.label;
  const product=data.synthetic?'Synthetic radar data':'NISAR L2 GCOV · HH / HV';
  document.querySelectorAll('[data-product]').forEach(el=>el.textContent=product);

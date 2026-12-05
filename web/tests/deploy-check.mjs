@@ -9,6 +9,8 @@ if(await page.locator('#total').textContent()!=='34,248')throw Error('Pages subp
 const zone=page.getByRole('button',{name:'Zone trend'});
 const total=page.getByRole('button',{name:'Reservoir total'});
 const trend=page.locator('#trend');
+await expect(page.locator('#zone-select')).toHaveValue('Z-01');
+await expect(page.locator('#my-zone strong')).toHaveText('8,849 cages');
 const zoneLabel=await trend.getAttribute('aria-label');
 await expect(zone).toHaveAttribute('aria-pressed','true');
 await expect(total).toHaveAttribute('aria-pressed','false');
@@ -33,6 +35,8 @@ await expect(page.locator('#snapshot-badge')).toHaveText('Real NISAR data · 6 N
 await expect(page.locator('#delta')).toHaveText('Single acquisition · 6 Nov 2026');
 await page.route('**/data/*', route=>route.fulfill({path:fileURLToPath(new URL('../public/data-demo-backup/'+route.request().url().split('/').pop(),import.meta.url))}));
 await page.reload();
+await expect(page.locator('#zone-select')).toHaveValue('Z-01');
+await expect(page.locator('#my-zone strong')).toHaveText('5,165 cages');
 await expect(page.locator('#snapshot-badge')).toHaveText('Sample data · 14 Oct 2026');
 await page.locator('#date-slider').fill('1');
 await expect(page.locator('#dashboard [data-provenance]')).toHaveText('Sample data · 16 Oct 2026 · estimate, needs field validation');
@@ -64,7 +68,26 @@ try {
  await errorPage.reload();
  await expect(errorPage.locator('#total')).toHaveText('34,248');
  await expect(errorPage.getByRole('alert')).toBeEmpty();
- console.log(JSON.stringify({pagesSubpath:true,localFonts:true,overLimitClasses:true,keyboardCarousel:true,dashboardLoadFailures:true,failures}));
+ await errorPage.route(/\/data\/(summary\.json|zones\.geojson|cages\.geojson)$/,async route=>{
+  const response=await route.fetch();
+  const json=await response.json();
+  const customId=id=>'custom-'+id.slice(2);
+  if(json.snapshots){
+   for(const snapshot of json.snapshots)
+    for(const zone of snapshot.zones)zone.id=customId(zone.id);
+  }else{
+   const key=route.request().url().endsWith('/zones.geojson')?'id':'zone';
+   for(const feature of json.features)feature.properties[key]=customId(feature.properties[key]);
+  }
+  await route.fulfill({response,json});
+ });
+ await errorPage.reload();
+ await expect(errorPage.locator('#my-zone strong')).toBeVisible();
+ await expect(errorPage.locator('#zone-select')).toHaveValue('custom-01');
+ await expect(errorPage.locator('#my-zone strong')).toHaveText('8,849 cages');
+ await expect(errorPage.locator('#trend')).toHaveAttribute('aria-label',zoneLabel);
+ await expect(errorPage.getByRole('alert')).toBeEmpty();
+ console.log(JSON.stringify({pagesSubpath:true,localFonts:true,overLimitClasses:true,keyboardCarousel:true,dashboardLoadFailures:true,customZoneIds:true,failures}));
 } finally {
  await browser.close();
 }
