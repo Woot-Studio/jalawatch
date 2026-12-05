@@ -286,7 +286,8 @@ def main():
                 dated.extend(subset)
             snapshots.append((f'2026-10-{day}',dated,water,affine,crs))
     else:
-        paths=sorted(args.raw.glob('*.h5'))
+        paths = sorted(path for path in args.raw.glob('*')
+                       if path.suffix.lower() == '.h5' and path.is_file())
         if not paths: p.error(f'No .h5 files in {args.raw}; use --demo for a synthetic example')
         for path in paths:
             hh,hv,affine,crs,observed=read_gcov(path)

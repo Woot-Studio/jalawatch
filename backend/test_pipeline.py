@@ -349,7 +349,8 @@ class PipelineTest(unittest.TestCase):
                 for name,v in [('HHHH',hh),('HVHV',hv),('xCoordinates',x),('yCoordinates',y),('xCoordinateSpacing',x[1]-x[0]),('yCoordinateSpacing',y[1]-y[0]),('projection',32748)]:
                     g.create_dataset(name,data=v)
                 f.create_dataset('/science/LSAR/identification/zeroDopplerStartTime',data=b'2026-10-14T00:00:00')
-            later = raw/'NISAR_20261013.h5'
+            (raw/'notes.h5').mkdir()
+            later = raw/'NISAR_20261013.H5'
             shutil.copyfile(raw/'NISAR_20261014.h5', later)
             with h5py.File(later, 'r+') as product:
                 product['/science/LSAR/identification/zeroDopplerStartTime'][()] = b'2026-10-16T00:00:00'
