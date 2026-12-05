@@ -30,10 +30,15 @@ def main():
         hh = g["HHHH"][r0:r1, c0:c1]; hv = g["HVHV"][r0:r1, c0:c1]
         print("epsg", epsg, "spacing", x[1]-x[0], y[1]-y[0], "window", hh.shape)
         print("x0", x[c0], "y0", y[r0])
+    bands = (("HH", hh), ("HV", hv))
+    for name, a in bands:
+        if not np.any(np.isfinite(a) & (a > 0)):
+            raise SystemExit(f"No finite positive {name} samples in the Jatiluhur window: {granule_path}")
     artifacts = Path("artifacts")
     artifacts.mkdir(exist_ok=True)
-    for name, a in (("HH", hh), ("HV", hv)):
-        a = np.where(a > 0, a, np.nan); d = 10*np.log10(a)
+    for name, a in bands:
+        a = np.where(np.isfinite(a) & (a > 0), a, np.nan)
+        d = 10 * np.log10(a)
         print(name, "pct 1/5/25/50/75/95/99:", np.round(np.nanpercentile(d, [1,5,25,50,75,95,99]), 1))
         plt.figure(figsize=(8, 9)); plt.imshow(d, cmap="gray", vmin=np.nanpercentile(d, 2), vmax=np.nanpercentile(d, 98)); plt.colorbar(); plt.title(name+" backscatter (dB)")
         plt.savefig(artifacts / f"quicklook_{name}.png", dpi=90); plt.close()

@@ -70,3 +70,24 @@ class QuicklookCliTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             for name in ("quicklook_HH.png", "quicklook_HV.png", "window.npz"):
                 self.assertGreater((Path(tmp) / "artifacts" / name).stat().st_size, 0)
+
+    def test_unusable_band_reports_error_before_writing_artifacts(self):
+        script = Path(__file__).with_name("quicklook.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "synthetic.h5"
+            write_granule(path, [107.30, 107.40], [-6.50, -6.60])
+            with h5py.File(path, "r+") as product:
+                product["/science/LSAR/GCOV/grids/frequencyA/HVHV"][:] = [
+                    [float("nan"), float("inf")], [0, -9999],
+                ]
+
+            result = subprocess.run(
+                [sys.executable, str(script), str(path)],
+                cwd=tmp,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("No finite positive HV samples", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+            self.assertFalse((Path(tmp) / "artifacts").exists())
