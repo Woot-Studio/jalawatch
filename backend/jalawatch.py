@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+import math
 from datetime import date
 from pathlib import Path
 import h5py
@@ -157,6 +158,13 @@ def publish(snapshots, reservoir, zones, output, args):
 def write_json(path,obj):
     path.write_text(json.dumps(obj,ensure_ascii=False,default=str,separators=(',',':')))
 
+def finite_float(text):
+    value = float(text)
+    if not math.isfinite(value):
+        raise argparse.ArgumentTypeError('expected a finite number')
+    return value
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--demo',action='store_true',help='run on a seeded synthetic radar grid instead of real NISAR files')
@@ -164,12 +172,12 @@ def main():
     p.add_argument('--reservoir',type=Path,default=ROOT/'backend/reservoir.geojson',help='reservoir outline GeoJSON in EPSG:4326')
     p.add_argument('--zones',type=Path,default=ROOT/'backend/zones.geojson',help='zone FeatureCollection in EPSG:4326 with id, name, limit, area_ha')
     p.add_argument('--output',type=Path,default=ROOT/'web/public/data',help='output folder (default: web/public/data)')
-    p.add_argument('--target-db',type=float,default=-10,help='bright-target HH threshold in dB')
-    p.add_argument('--water-db',type=float,default=-16,help='water mask HV threshold in dB (pixels below are water)')
+    p.add_argument('--target-db',type=finite_float,default=-10,help='bright-target HH threshold in dB')
+    p.add_argument('--water-db',type=finite_float,default=-16,help='water mask HV threshold in dB (pixels below are water)')
     p.add_argument('--filter-size',type=int,default=3,help='median speckle filter window, odd number of pixels')
     p.add_argument('--min-pixels',type=int,default=4,help='minimum pixels per candidate cage block')
-    p.add_argument('--cage-area',type=float,default=100,help='assumed area of one cage in m2')
-    p.add_argument('--density-sigma',type=float,default=30,help='Gaussian smoothing sigma for the density grid, in pixels')
+    p.add_argument('--cage-area',type=finite_float,default=100,help='assumed area of one cage in m2')
+    p.add_argument('--density-sigma',type=finite_float,default=30,help='Gaussian smoothing sigma for the density grid, in pixels')
     args=p.parse_args()
     global LABEL, NOTE
     if not args.demo:

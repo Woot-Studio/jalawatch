@@ -5,6 +5,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
+from io import StringIO
+from unittest.mock import patch
 from types import SimpleNamespace
 from pathlib import Path
 import h5py
@@ -15,6 +18,19 @@ from shapely.geometry import box, mapping, shape
 import jalawatch as jw
 
 class PipelineTest(unittest.TestCase):
+    def test_cli_rejects_nonfinite_parameters_before_loading_inputs(self):
+        for option in ('--target-db', '--water-db', '--cage-area', '--density-sigma'):
+            for value in ('nan', 'inf', '-inf'):
+                with self.subTest(option=option, value=value):
+                    stderr = StringIO()
+                    argv = ['jalawatch', '--demo', f'{option}={value}']
+                    with patch.object(sys, 'argv', argv), redirect_stderr(stderr):
+                        with patch.object(jw, 'load_geometry', side_effect=AssertionError('input loaded')):
+                            with self.assertRaises(SystemExit) as error:
+                                jw.main()
+                    self.assertEqual(error.exception.code, 2)
+                    self.assertIn(f'{option}: expected a finite number', stderr.getvalue())
+
     def test_publisher_keeps_block_with_centroid_in_zone_hole(self):
         ring = box(107, -7, 107.01, -6.99).difference(box(107.002, -6.998, 107.008, -6.992))
         zones = {'features': [{'geometry': mapping(ring), 'properties': {
