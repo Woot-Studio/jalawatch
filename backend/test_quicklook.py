@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 import h5py
+import numpy as np
 
 
 def write_granule(path, x, y):
@@ -60,6 +61,10 @@ class QuicklookCliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "synthetic.h5"
             write_granule(path, [107.30, 107.40], [-6.50, -6.60])
+            with h5py.File(path, "r+") as product:
+                hh = product["/science/LSAR/GCOV/grids/frequencyA/HHHH"]
+                hh.attrs["_FillValue"] = 9999.0
+                hh[0, 0] = 9999.0
 
             result = subprocess.run(
                 [sys.executable, str(script), str(path)],
@@ -70,6 +75,9 @@ class QuicklookCliTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             for name in ("quicklook_HH.png", "quicklook_HV.png", "window.npz"):
                 self.assertGreater((Path(tmp) / "artifacts" / name).stat().st_size, 0)
+            with np.load(Path(tmp) / "artifacts" / "window.npz") as window:
+                np.testing.assert_array_equal(window["hh"], [[np.nan, 0.2], [0.3, 0.4]])
+                np.testing.assert_array_equal(window["hv"], [[0.1, 0.2], [0.3, 0.4]])
 
     def test_unusable_band_reports_error_before_writing_artifacts(self):
         script = Path(__file__).with_name("quicklook.py")
