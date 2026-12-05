@@ -19,6 +19,29 @@ from shapely.geometry import box, mapping, shape
 import jalawatch as jw
 
 class PipelineTest(unittest.TestCase):
+    def test_density_grid_does_not_bin_points_outside_north_or_west_edge(self):
+        crs = jw.CRS.from_epsg(32748)
+        unproject = Transformer.from_crs(crs, 4326, always_xy=True).transform
+        reservoir = jw.transform_geometry(unproject, box(499990, 9199970, 500030, 9200010))
+        zones = {'features': [{'geometry': mapping(reservoir), 'properties': {
+            'id': 'zone', 'name': 'Zone', 'limit': 100, 'area_ha': 1,
+        }}]}
+        records = [
+            {'geometry': jw.transform_geometry(unproject, box(x-1, y-1, x+1, y+1)),
+             'count': count, 'area_m2': 4}
+            for x, y, count in (
+                (499995, 9199995, 10), (500005, 9200005, 20), (500005, 9199995, 3),
+            )
+        ]
+        affine = jw.from_origin(500000, 9200000, 10, 10)
+        snapshots = [('2026-10-14', records, np.ones((2, 2), dtype=bool), affine, crs)]
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            jw.publish(snapshots, reservoir, zones, out,
+                       SimpleNamespace(demo=False, density_sigma=0.01))
+            with rasterio.open(out/'density-2026-10-14.tif') as raster:
+                np.testing.assert_array_equal(raster.read(1), [[3, 0], [0, 0]])
+
     def test_read_gcov_rejects_invalid_metadata_date(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'NISAR_20261106.h5'

@@ -189,7 +189,7 @@ def publish(snapshots, reservoir, zones, output, args):
             features.extend([{'type':'Feature','geometry':mapping(center),'properties':{**props,'kind':'point'}}, {'type':'Feature','geometry':mapping(rec['geometry']),'properties':{**props,'kind':'block'}}])
             xy = transform_geometry(project,center)
             col,row = (~affine)*(xy.x,xy.y)
-            if 0 <= int(row) < density.shape[0] and 0 <= int(col) < density.shape[1]:
+            if 0 <= row < density.shape[0] and 0 <= col < density.shape[1]:
                 density[int(row),int(col)] += rec['count']
         snapshot = {'date':observed,'total':sum(counts),'zones':[]}
         for j,z in enumerate(zone_features):
