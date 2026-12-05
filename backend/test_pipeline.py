@@ -52,12 +52,18 @@ class PipelineTest(unittest.TestCase):
             ('yCoordinates', [np.inf, 9199970], 'finite'),
             ('xCoordinateSpacing', np.nan, 'finite'),
             ('yCoordinateSpacing', -np.inf, 'finite'),
+            ('projection', 4326, 'projected'),
         )
-        def write_product(path, coordinates):
+        def write_product(path, coordinates, external=False):
             with h5py.File(path, 'w') as product:
                 grid = product.create_group('/science/LSAR/GCOV/grids/frequencyA')
-                grid['HHHH'] = np.full((2, 3), 0.25)
-                grid['HVHV'] = np.full((2, 3), 0.125)
+                for band, value in (('HHHH', 0.25), ('HVHV', 0.125)):
+                    if external:
+                        storage = str(path.with_name(f'{band}.raw'))
+                        grid.create_dataset(band, (2, 3), dtype='f8',
+                                            external=[(storage, 0, h5py.h5f.UNLIMITED)])
+                    else:
+                        grid[band] = np.full((2, 3), value)
                 for name, value in coordinates.items():
                     grid[name] = value
 
@@ -72,7 +78,7 @@ class PipelineTest(unittest.TestCase):
 
             for name, value, error in invalid_cases:
                 with self.subTest(name=name, value=value):
-                    write_product(path, {**metadata, name: value})
+                    write_product(path, {**metadata, name: value}, external=True)
                     with patch.object(jw, 'from_origin') as from_origin:
                         with self.assertRaisesRegex(ValueError, error):
                             jw.read_gcov(path)
