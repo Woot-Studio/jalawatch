@@ -111,10 +111,38 @@ class PipelineTest(unittest.TestCase):
                     self.assertEqual(error.exception.code, 2)
                     self.assertIn(f'{option}: expected a finite number', stderr.getvalue())
 
+    def test_publisher_rejects_invalid_zone_area_before_touching_outputs(self):
+        polygon = box(107, -7, 107.01, -6.99)
+        geometry = mapping(polygon)
+        props = {'id': 'valid', 'name': 'Valid', 'limit': 10, 'area_ha': 12.5}
+        crs = jw.CRS.from_epsg(32748)
+        snapshots = [('2026-10-14', [], np.ones((1, 1), dtype=bool),
+                      jw.from_origin(500000, 9200000, 10, 10), crs)]
+        args = SimpleNamespace(demo=False, density_sigma=1)
+
+        for area in (0, -1, 'unknown', '12.5', None, True, np.nan, np.inf, -np.inf):
+            with self.subTest(area=area), tempfile.TemporaryDirectory() as tmp:
+                zones = {'features': [
+                    {'geometry': geometry, 'properties': props},
+                    {'geometry': geometry, 'properties': {**props, 'id': 'bad', 'area_ha': area}},
+                ]}
+                out = Path(tmp) / 'published'
+                with self.assertRaisesRegex(ValueError, r"Zone .*'bad'.*area_ha.*finite positive number"):
+                    jw.publish(snapshots, polygon, zones, out, args)
+                self.assertFalse(out.exists())
+
+                out.mkdir()
+                summary = out / 'summary.json'
+                summary.write_bytes(b'previous summary')
+                with self.assertRaises(ValueError):
+                    jw.publish(snapshots, polygon, zones, out, args)
+                self.assertEqual(list(out.iterdir()), [summary])
+                self.assertEqual(summary.read_bytes(), b'previous summary')
+
     def test_publisher_keeps_block_with_centroid_in_zone_hole(self):
         ring = box(107, -7, 107.01, -6.99).difference(box(107.002, -6.998, 107.008, -6.992))
         zones = {'features': [{'geometry': mapping(ring), 'properties': {
-            'id': 'ring', 'name': 'Ring', 'limit': 10, 'area_ha': 100}}]}
+            'id': 'ring', 'name': 'Ring', 'limit': 10, 'area_ha': 12.5}}]}
         crs = jw.CRS.from_epsg(32748)
         projected = jw.transform_geometry(Transformer.from_crs(4326, crs, always_xy=True).transform, ring)
         affine = jw.from_bounds(*projected.bounds, 100, 100)
@@ -126,6 +154,7 @@ class PipelineTest(unittest.TestCase):
                        SimpleNamespace(demo=False, density_sigma=1))
             summary = json.loads((out/'summary.json').read_text())
             self.assertEqual(summary['snapshots'][0]['total'], 3)
+            self.assertEqual(summary['snapshots'][0]['zones'][0]['density'], 0.2)
             features = json.loads((out/'cages.geojson').read_text())['features']
             point, = [shape(f['geometry']) for f in features if f['properties']['kind'] == 'point']
             self.assertTrue(ring.contains(point))
