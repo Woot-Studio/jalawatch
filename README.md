@@ -63,6 +63,7 @@ source .venv/bin/activate
 pip install -r backend/requirements.txt
 
 # put the granule in data/raw/, then:
+mkdir -p artifacts
 python backend/quicklook.py data/raw/NISAR_L2_PR_GCOV_035_018_D_092_4005_DHDH_A_20261106T111143_20261106T111222_P05036_N_F_J_001.h5
 python backend/make_reservoir.py
 python backend/jalawatch.py \
