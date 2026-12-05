@@ -13,7 +13,7 @@ OUTPUTS = ("reservoir_nisar.geojson", "zones_nisar.geojson")
 
 
 class ReservoirMaskTests(unittest.TestCase):
-    def run_case(self, hh, empty_erosion=False):
+    def run_case(self, hh, empty_erosion=False, *, x=None, y=None, epsg=32748):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
@@ -27,9 +27,9 @@ class ReservoirMaskTests(unittest.TestCase):
         np.savez(
             root / "artifacts/window.npz",
             hh=hh,
-            x=700000 + 10 * np.arange(width),
-            y=9300000 - 10 * np.arange(height),
-            epsg=32748,
+            x=700000 + 10 * np.arange(width) if x is None else x,
+            y=9300000 - 10 * np.arange(height) if y is None else y,
+            epsg=epsg,
         )
         args = [str(SCRIPT)]
         if empty_erosion:
@@ -61,6 +61,31 @@ class ReservoirMaskTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(outputs, ["previous output", "previous output"])
                 self.assertIn(diagnostic, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_invalid_grids_leave_geojson_untouched(self):
+        hh = np.full((180, 180), 0.01)
+        x = 700000 + 10 * np.arange(180, dtype=float)
+        irregular_x = x.copy()
+        irregular_x[-1] += 1
+        invalid_x = x.copy()
+        invalid_x[40] = np.nan
+        cases = {
+            "20 m spacing": {"x": 700000 + 20 * np.arange(180)},
+            "irregular spacing": {"x": irregular_x},
+            "missing coordinate": {"x": invalid_x},
+            "axis length mismatch": {"x": x[:-1]},
+            "south-up": {"y": 9300000 + 10 * np.arange(180)},
+            "geographic CRS": {"epsg": 4326},
+            "US survey feet": {"epsg": 2263},
+            "invalid EPSG code": {"epsg": -1},
+        }
+        for name, grid in cases.items():
+            with self.subTest(grid=name):
+                result, outputs = self.run_case(hh, **grid)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(outputs, ["previous output", "previous output"])
+                self.assertIn("uniform north-up 10 m projected grid", result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
 
     def test_valid_mask_writes_reservoir_and_five_zones(self):
