@@ -83,26 +83,52 @@ try {
  await errorPage.reload();
  await expect(errorPage.locator('#total')).toHaveText('34,248');
  await expect(errorPage.getByRole('alert')).toBeEmpty();
- await errorPage.route(/\/data\/(summary\.json|zones\.geojson|cages\.geojson)$/,async route=>{
-  const response=await route.fetch();
-  const json=await response.json();
-  const customId=id=>'custom-'+id.slice(2);
-  if(json.snapshots){
-   for(const snapshot of json.snapshots)
-    for(const zone of snapshot.zones)zone.id=customId(zone.id);
-  }else{
-   const key=route.request().url().endsWith('/zones.geojson')?'id':'zone';
-   for(const feature of json.features)feature.properties[key]=customId(feature.properties[key]);
-  }
-  await route.fulfill({response,json});
- });
- await errorPage.reload();
- await expect(errorPage.locator('#my-zone strong')).toBeVisible();
- await expect(errorPage.locator('#zone-select')).toHaveValue('custom-01');
- await expect(errorPage.locator('#my-zone strong')).toHaveText('8,849 cages');
- await expect(errorPage.locator('#trend')).toHaveAttribute('aria-label',zoneLabel);
- await expect(errorPage.getByRole('alert')).toBeEmpty();
- console.log(JSON.stringify({pagesSubpath:true,localFonts:true,overLimitClasses:true,keyboardCarousel:true,dashboardLoadFailures:true,customZoneIds:true,failures}));
+ const zoneData=/\/data\/(summary\.json|zones\.geojson|cages\.geojson)$/;
+ for(const convertId of [id=>'custom-'+id.slice(2),id=>Number(id.slice(2))-1]){
+  const [firstId,secondId,thirdId]=['Z-01','Z-02','Z-03'].map(id=>String(convertId(id)));
+  await errorPage.route(zoneData,async route=>{
+   const response=await route.fetch();
+   const json=await response.json();
+   if(json.snapshots){
+    for(const snapshot of json.snapshots)
+     for(const zone of snapshot.zones)zone.id=convertId(zone.id);
+   }else{
+    const key=route.request().url().endsWith('/zones.geojson')?'id':'zone';
+    for(const feature of json.features)feature.properties[key]=convertId(feature.properties[key]);
+   }
+   await route.fulfill({response,json});
+  });
+  await errorPage.reload();
+  await expect(errorPage.locator('#my-zone strong')).toBeVisible();
+  const select=errorPage.locator('#zone-select');
+  const count=errorPage.locator('#my-zone strong');
+  const chart=errorPage.locator('#trend');
+  const layers=errorPage.locator('#map path.zone-over');
+  await expect(select).toHaveValue(firstId);
+  await expect(count).toHaveText('8,849 cages');
+  await expect(chart).toHaveAttribute('aria-label',zoneLabel);
+  await expect(errorPage.getByRole('alert')).toBeEmpty();
+  await expect(layers).toHaveCount(5);
+  await select.selectOption(thirdId);
+  const dropdown={
+   count:await count.textContent(),
+   chart:await chart.getAttribute('aria-label'),
+   layer:await layers.nth(2).getAttribute('stroke-width'),
+  };
+  await errorPage.locator(`#zone-list [data-zone="${secondId}"]`).click();
+  const overLimit={
+   selected:await select.inputValue(),
+   count:await count.textContent(),
+   chart:await chart.getAttribute('aria-label'),
+   layer:await layers.nth(1).getAttribute('stroke-width'),
+  };
+  expect({dropdown,overLimit}).toEqual({
+   dropdown:{count:'7,219 cages',chart:expect.stringMatching(/^Zone 3 \(Central\) estimated cages/),layer:'2'},
+   overLimit:{selected:secondId,count:'6,672 cages',chart:expect.stringMatching(/^Zone 2 \(West-Central\) estimated cages/),layer:'2'},
+  });
+  await errorPage.unroute(zoneData);
+ }
+ console.log(JSON.stringify({pagesSubpath:true,localFonts:true,overLimitClasses:true,keyboardCarousel:true,dashboardLoadFailures:true,customZoneIds:true,numericZoneIds:true,failures}));
 } finally {
  await browser.close();
 }
