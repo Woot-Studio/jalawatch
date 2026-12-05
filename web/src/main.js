@@ -60,7 +60,7 @@ try {
   document.querySelectorAll('[data-provenance]').forEach(el=>el.textContent=snapshotLabel+' · '+(data.note||note));
   document.querySelector('#current-date').textContent=fullDate(snap.date);
   document.querySelector('#date-position').textContent=`${current+1} / ${snapshots.length}`;
-  const delta=snap.total-first.total;document.querySelector('#delta').textContent=delta?`${delta>0?'+':''}${fmt(delta)} since ${shortDate(first.date)}`:(snapshots.length<2?'Single acquisition · '+fullDate(snap.date):'Baseline date');
+  const delta=snap.total-first.total;document.querySelector('#delta').textContent=current>0?`${delta>0?'+':''}${fmt(delta)} since ${shortDate(first.date)}`:(snapshots.length<2?'Single acquisition · '+fullDate(snap.date):'Baseline date');
   const total=document.querySelector('#total');
   gsap.killTweensOf(total);if(animate&&!reduced){const state={n:Number(total.dataset.value||0)};gsap.to(state,{n:snap.total,duration:1.1,ease:'power2.out',onUpdate:()=>total.textContent=fmt(Math.round(state.n))});}else total.textContent=fmt(snap.total);total.dataset.value=snap.total;
   zonesLayer.eachLayer(layer=>{const z=snap.zones.find(z=>z.id===layer.feature.properties.id);layer.setStyle({color:statusColor(z.status),fillColor:statusColor(z.status),fillOpacity:z.id===selectedZone?.28:.1,weight:z.id===selectedZone?2:1,className:z.status==='Over limit'?'zone-over':''});layer.getElement()?.classList.toggle('zone-over',z.status==='Over limit');});

@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {chromium, expect} from '@playwright/test';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
@@ -38,11 +39,25 @@ await page.reload();
 await expect(page.locator('#zone-select')).toHaveValue('Z-01');
 await expect(page.locator('#my-zone strong')).toHaveText('5,165 cages');
 await expect(page.locator('#snapshot-badge')).toHaveText('Sample data · 14 Oct 2026');
+await expect(page.locator('#delta')).toHaveText('Baseline date');
 await page.locator('#date-slider').fill('1');
+await expect(page.locator('#delta')).toHaveText('+60 since 14 Oct');
 await expect(page.locator('#dashboard [data-provenance]')).toHaveText('Sample data · 16 Oct 2026 · estimate, needs field validation');
 await expect(page.locator('#density-image')).toHaveAttribute('alt',/Sample data · 26 Oct 2026$/);
 await expect(page.locator('body')).not.toContainText('6 Nov 2026');
 await expect(page.locator('body')).not.toContainText('Real NISAR data');
+await page.route('**/data/summary.json', async route=>{
+ const summary=JSON.parse(await fs.readFile(new URL('../public/data-demo-backup/summary.json',import.meta.url),'utf8'));
+ summary.snapshots[1].total=summary.snapshots[0].total;
+ await route.fulfill({json:summary});
+},{times:1});
+await page.reload();
+await expect(page.locator('#delta')).toHaveText('Baseline date');
+await page.locator('#date-slider').fill('1');
+await expect(page.locator('#current-date')).toHaveText('16 Oct 2026');
+await expect(page.locator('#delta')).toHaveText('0 since 14 Oct');
+await page.locator('#date-slider').fill('0');
+await expect(page.locator('#delta')).toHaveText('Baseline date');
 const errorPage=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
 errorPage.on('pageerror',e=>failures.push(e.message));
 try {
