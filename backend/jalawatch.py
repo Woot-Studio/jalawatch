@@ -164,6 +164,15 @@ def publish(snapshots, reservoir, zones, output, args):
                 f"Zone {index} (id={props.get('id')!r}) area_ha must be a finite positive number; got {area!r}"
             )
         zone_id = props['id']
+        limit = props.get('limit')
+        try:
+            valid_limit = type(limit) in (int, float) and limit >= 0 and math.isfinite(limit)
+        except OverflowError:
+            valid_limit = False
+        if not valid_limit:
+            raise ValueError(
+                f"Zone {index} (id={zone_id!r}) limit must be a finite nonnegative number; got {limit!r}"
+            )
         for surface, key, seen in (
             ('CSV', str(zone_id), csv_ids),
             ('dashboard', zone_control_key(zone_id), control_ids),

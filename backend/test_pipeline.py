@@ -224,6 +224,57 @@ class PipelineTest(unittest.TestCase):
                 self.assertEqual(list(out.iterdir()), [summary])
                 self.assertEqual(summary.read_bytes(), b'previous summary')
 
+    def test_publisher_rejects_invalid_zone_limits_before_touching_outputs(self):
+        polygon = box(107, -7, 107.01, -6.99)
+        geometry = mapping(polygon)
+        props = {'id': 'valid', 'name': 'Valid', 'limit': 10, 'area_ha': 12.5}
+        snapshots = [('2026-10-14', [], np.ones((1, 1), dtype=bool),
+                      jw.from_origin(500000, 9200000, 10, 10), jw.CRS.from_epsg(32748))]
+        args = SimpleNamespace(demo=False, density_sigma=1)
+
+        for limit in (-1, np.nan, np.inf, -np.inf, 'unknown', '10', None, True, 10**309):
+            with self.subTest(limit=limit), tempfile.TemporaryDirectory() as tmp:
+                zones = {'features': [
+                    {'geometry': geometry, 'properties': props},
+                    {'geometry': geometry, 'properties': {**props, 'id': 'bad', 'limit': limit}},
+                ]}
+                out = Path(tmp) / 'published'
+                with self.assertRaisesRegex(ValueError, r"Zone 2 .*'bad'.*limit.*finite nonnegative number"):
+                    jw.publish(snapshots, polygon, zones, out, args)
+                self.assertFalse(out.exists())
+
+                out.mkdir()
+                summary = out / 'summary.json'
+                summary.write_bytes(b'previous summary')
+                with self.assertRaises(ValueError):
+                    jw.publish(snapshots, polygon, zones, out, args)
+                self.assertEqual(list(out.iterdir()), [summary])
+                self.assertEqual(summary.read_bytes(), b'previous summary')
+
+    def test_publisher_preserves_valid_zone_limits_and_status(self):
+        polygon = box(107, -7, 107.01, -6.99)
+        water = np.ones((1, 1), dtype=bool)
+        affine = jw.from_origin(500000, 9200000, 10, 10)
+        crs = jw.CRS.from_epsg(32748)
+        records = [{'geometry': polygon, 'count': 1, 'area_m2': 100}]
+        snapshots = [('2026-10-14', [], water, affine, crs),
+                     ('2026-10-16', records, water, affine, crs)]
+        args = SimpleNamespace(demo=False, density_sigma=1)
+
+        for limit, expected in ((0, 'Over limit'), (0.0, 'Over limit'),
+                                (1, 'Watch'), (1.125, 'Watch'), (2, 'Safe')):
+            with self.subTest(limit=limit), tempfile.TemporaryDirectory() as tmp:
+                zones = {'features': [{'geometry': mapping(polygon), 'properties': {
+                    'id': 'zone', 'name': 'Zone', 'limit': limit, 'area_ha': 1}}]}
+                out = Path(tmp)
+                jw.publish(snapshots, polygon, zones, out, args)
+                summary = json.loads((out / 'summary.json').read_text(encoding='utf-8'))
+                empty, occupied = (snapshot['zones'][0] for snapshot in summary['snapshots'])
+                self.assertEqual(empty['status'], 'Safe')
+                self.assertEqual(occupied['status'], expected)
+                self.assertEqual(occupied['limit'], limit)
+                self.assertIs(type(occupied['limit']), type(limit))
+
     def test_publisher_validates_zone_ids_before_touching_outputs(self):
         polygon = box(107, -7, 107.01, -6.99)
         snapshots = [('2026-10-14', [], np.ones((1, 1), dtype=bool),
