@@ -52,7 +52,11 @@ try {
   cages.features.filter(f=>f.properties.date===snap.date).forEach(f=>{const z=snap.zones.find(z=>z.id===f.properties.zone);if(f.properties.kind==='point'){L.circleMarker([f.geometry.coordinates[1],f.geometry.coordinates[0]],{radius:2.3,stroke:false,fillColor:statusColor(z.status),fillOpacity:.85,className:'cage-dot'}).bindTooltip(`${z.name} · ${fmt(f.properties.count)} estimated cages`).addTo(dotsLayer);}else L.geoJSON(f,{style:{color:statusColor(z.status),weight:.6,fillOpacity:.14,interactive:false}}).addTo(blockLayer);});
   const mine=snap.zones.find(z=>z.id===selectedZone),original=first.zones.find(z=>z.id===selectedZone);
   document.querySelector('#my-zone').innerHTML=`<div class="my-zone-stats"><strong>${fmt(mine.count)} <small>cages</small></strong><span style="color:${statusColor(mine.status)}">${mine.status}</span></div><p>${fmt(mine.density)} cages/ha ${snapshots.length<2?'<span>· block area '+fmt(Math.round(mine.area_m2/1e4*10)/10)+' ha</span>':`<span>· ${mine.count-original.count>=0?'+':''}${fmt(mine.count-original.count)} since ${shortDate(first.date)}</span>`}</p>`;
-  chart.data.datasets[0].data=snapshots.map(s=>trendMode==='total'?s.total:s.zones.find(z=>z.id===selectedZone).count);chart.data.datasets[0].pointRadius=snapshots.map((_,i)=>i===current?5:1.5);chart.update();
+  chart.data.datasets[0].data=snapshots.map(s=>trendMode==='total'?s.total:s.zones.find(z=>z.id===selectedZone).count);
+  const scope=trendMode==='total'?'Reservoir total':mine.name;
+  const estimates=chart.data.datasets[0].data.map((count,i)=>`${chart.data.labels[i]}: ${fmt(count)}`);
+  chart.canvas.setAttribute('aria-label',`${scope} estimated cages. ${estimates.join('; ')}.`);
+  chart.data.datasets[0].pointRadius=snapshots.map((_,i)=>i===current?5:1.5);chart.update();
   const over=snap.zones.filter(z=>z.count>z.limit);document.querySelector('#over-count').textContent=`${over.length} ${over.length===1?'zone':'zones'}`;
   document.querySelector('#zone-list').innerHTML=over.length?over.map(z=>`<button data-zone="${z.id}"><span><i></i>${z.name}</span><span>${fmt(z.count)} <small>/ ${fmt(z.limit)}</small> ↗</span></button>`).join(''):'<p>No zones over the limit.</p>';
   document.querySelectorAll('[data-zone]').forEach(b=>b.onclick=()=>chooseZone(b.dataset.zone));
